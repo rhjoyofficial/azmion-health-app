@@ -33,7 +33,7 @@ function cowDependant(array $change = []): array
         'name' => 'Farid', 'birth_date' => '01/02/1950', 'sex' => 'male', 'upazila_id' => AccountsFlowsFixtures::upazila(),
         'preferred_language' => 'bn', 'relationship' => 'father', 'declaration' => true, 'shownLocale' => 'bn',
         'ticks' => ['signup_required' => true, 'signup_optional' => false],
-        'versions' => ['signup_required' => 1, 'signup_optional' => 1, 'dependant_permission' => 1],
+        'versions' => ['signup_required' => 1, 'signup_optional' => 1, 'dependant_permission' => 2],
     ], $change);
 }
 
@@ -172,7 +172,7 @@ it('writes the declaration of a changed birth date through it, the words that we
     PeopleFixtures::web($user);
 
     PeopleFixtures::form('put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/1960', 'version' => PeopleFixtures::version($child),
-        'declaration' => true, 'versions' => ['dependant_permission' => 1], 'shownLocale' => $shown])->assertSessionHasNoErrors();
+        'declaration' => true, 'versions' => ['dependant_permission' => 2], 'shownLocale' => $shown])->assertSessionHasNoErrors();
 
     expect(cowRows($child->id))->toBe([['dependant_permission', 'given', $shown]])
         ->and(AccessFixtures::audits('consent.recorded'))->toBe([]);
@@ -188,7 +188,7 @@ it('refuses a consent that does not say in which language its text was read, and
         'a new dependant' => ['post', '/app/family/dependants', cowDependant()],
         'a caregiver' => ['post', "/app/people/{$child->id}/caregivers", cowCaregiver($other)],
         default => ['put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/1960', 'version' => PeopleFixtures::version($child),
-            'declaration' => true, 'versions' => ['dependant_permission' => 1]]],
+            'declaration' => true, 'versions' => ['dependant_permission' => 2]]],
     };
 
     $answer = PeopleFixtures::form($method, $url, ['shownLocale' => $shown] + $body);
@@ -223,7 +223,7 @@ it('keeps the texts from being published while a consent on them is written', fu
         'a member' => [$adult, 'post', "/app/invitations/{$invitation->id}/accept",
             ['code' => $code, 'ticks' => ['family_membership' => true], 'versions' => ['family_membership' => 1], 'shownLocale' => 'bn'], 'family_membership'],
         default => [$patient, 'put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/1960', 'version' => PeopleFixtures::version($child),
-            'declaration' => true, 'versions' => ['dependant_permission' => 1], 'shownLocale' => 'bn'], 'dependant_permission'],
+            'declaration' => true, 'versions' => ['dependant_permission' => 2], 'shownLocale' => 'bn'], 'dependant_permission'],
     };
     PeopleFixtures::web($who, stepUp: true);
     $held = [];

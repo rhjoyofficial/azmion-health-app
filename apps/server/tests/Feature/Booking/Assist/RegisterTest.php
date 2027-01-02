@@ -328,6 +328,19 @@ describe('a number that has an account', function (): void {
         expect(registerConsents($mother->id))->toHaveCount(3)->and(registerConsents($mother->id)['dependant_permission'][1])->toBe('patient_otp');
     });
 
+    it('names the other adults of that family before the word of a grown-up', function (): void {
+        $wife = PeopleFixtures::adult(PeopleFixtures::group($this->own), PeopleFixtures::patient('Salma Uddin')[1]);
+        Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Amena Khatun', 'birth_date' => '01/05/1950'])));
+        $family = Help::page()['family'];
+        expect($family['seenBy'])->toBe([['id' => $wife->id, 'name' => 'Salma Uddin']]);
+
+        $sent = ['relationship' => 'mother', 'declaration' => true, 'versions' => ['dependant_permission' => $family['declaration']['version']]];
+        Help::send('patients/family', $sent)->assertSessionHasErrors('declaration');
+        expect(Person::query()->where('display_name', 'Amena Khatun')->exists())->toBeFalse();
+        Help::send('patients/family', [...$sent, 'seen_by' => [$wife->id]])->assertSessionHasNoErrors();
+        expect(Person::query()->where('display_name', 'Amena Khatun')->exists())->toBeTrue();
+    });
+
     it('makes no login of its own from a code that spoke of a family', function (bool $afterTheCode): void {
         $code = Help::registerCode($this->phone);
         $leave = fn () => $this->holder->forceFill(['phone_enc' => '+8801911000009', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801911000009')])->save();

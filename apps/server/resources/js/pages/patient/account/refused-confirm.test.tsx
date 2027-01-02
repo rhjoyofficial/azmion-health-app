@@ -111,6 +111,7 @@ const family: FamilyPageProps = {
 };
 
 const invite: InviteAdultPageProps = {
+    grownDependants: [],
     group: null,
     pending: [
         {

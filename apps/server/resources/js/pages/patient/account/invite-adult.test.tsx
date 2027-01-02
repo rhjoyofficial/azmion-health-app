@@ -28,6 +28,7 @@ function pageWith(problem: { code: string } | null): Page {
 }
 
 const props: InviteAdultPageProps = {
+    grownDependants: [],
     group: { groupId: 'g1', name: "Rahima's family" },
     pending: [
         {
@@ -108,6 +109,43 @@ describe.each(looks)('invite a family adult, %s, %s', (locale, theme) => {
 });
 
 describe('invite a family adult', () => {
+    it('names the grown-up dependants, and goes on only when they agreed', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <InviteAdult
+                {...props}
+                grownDependants={[{ id: 'm7', name: 'Abdul Karim' }]}
+            />,
+        );
+
+        expect(
+            screen.getByText(/these grown-up dependants: Abdul Karim/),
+        ).toBeVisible();
+        await typeNumber(user);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.getByText(/Ask them first, and tick this/)).toBeVisible();
+
+        await user.click(
+            screen.getByRole('checkbox', {
+                name: /They have agreed to this: Abdul Karim/,
+            }),
+        );
+        await user.click(screen.getByRole('button', { name: 'Continue' }));
+        await user.click(
+            screen.getByRole('button', { name: 'Send invitation' }),
+        );
+        expect(post.mock.calls[0]?.[1]).toMatchObject({
+            agreed: true,
+            dependants: ['m7'],
+        });
+    });
+
+    it('asks nothing when no dependant is grown up', () => {
+        renderKit(<InviteAdult {...props} />);
+
+        expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
     it('goes back to the family page and names the group', () => {
         renderKit(<InviteAdult {...props} />);
 

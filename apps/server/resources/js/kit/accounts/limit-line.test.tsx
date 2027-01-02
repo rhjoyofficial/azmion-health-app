@@ -660,6 +660,7 @@ describe('a used-up limit leaves one line where the person pressed', () => {
                 languages={['bn', 'en']}
                 documents={[text('signup_required')]}
                 declaration={text('dependant_permission')}
+                seenBy={[]}
                 actions={{
                     submit: '/app/family/g1/dependants',
                     back: '/app/family',

@@ -36,7 +36,7 @@ function depForm(array $change = []): array
         'name' => 'Tuni', 'birth_date' => '01/05/2020', 'sex' => 'female', 'upazila_id' => AccountsFlowsFixtures::upazila(),
         'preferred_language' => 'bn', 'blood_group' => 'O+', 'relationship' => 'daughter',
         'ticks' => ['signup_required' => true, 'signup_optional' => false],
-        'versions' => ['signup_required' => 1, 'signup_optional' => 1, 'dependant_permission' => 1],
+        'versions' => ['signup_required' => 1, 'signup_optional' => 1, 'dependant_permission' => 2],
         'declaration' => false,
     ], $change);
 }
@@ -168,6 +168,56 @@ it('asks for the declaration at the own-account age and over, and stores it only
     'one day younger' => ['16/01/2011', false, true, false],
     'a child, declared for nothing' => ['01/05/2020', true, true, false],
 ]);
+
+describe('a grown-up dependant is seen by every adult of the family', function (): void {
+    beforeEach(function (): void {
+        [$this->user, $holder] = PeopleFixtures::patient('Karim Ali');
+        $this->group = PeopleFixtures::group($holder);
+        $this->wife = PeopleFixtures::adult($this->group, PeopleFixtures::patient('Salma Ali')[1]);
+        PeopleFixtures::dependant($this->group, 'Tuni');
+        PeopleFixtures::web($this->user);
+        $this->add = fn (array $change = []) => PeopleFixtures::form('post', "/app/family/{$this->group->id}/dependants",
+            depForm(['name' => 'Abdul Karim', 'birth_date' => '01/02/1950', 'relationship' => 'father', 'declaration' => true, ...$change]));
+    });
+
+    it('names them on the page, and keeps whose names stood there with the yes', function (): void {
+        [$component, $props] = PeopleFixtures::page("/app/family/{$this->group->id}/dependants/new");
+        expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
+            ->and($props['seenBy'])->toBe([['id' => $this->wife->id, 'name' => 'Salma Ali']])
+            ->and(implode(' ', $props['declaration']['body']))->toContain('প্রত্যেক প্রাপ্তবয়স্ক');
+
+        ($this->add)(['seen_by' => [$this->wife->id]])->assertSessionHasNoErrors();
+
+        $father = Person::query()->where('display_name', 'Abdul Karim')->sole();
+        $yes = DB::table('consent_records as r')->join('consent_documents as d', 'd.id', '=', 'r.consent_document_id')->where('r.person_id', $father->id)->where('d.key', 'dependant_permission')->value('r.id');
+        $line = json_decode((string) DB::table('audit_logs')->where('subject_id', $yes)->where('action', 'consent.given')->value('after'), true);
+        expect($line['seen_by'])->toBe([$this->wife->person_id]);
+    });
+
+    it('adds nobody when the names on the page were not all of them', function (array $seenBy): void {
+        $answer = ($this->add)(['seen_by' => $seenBy]);
+
+        expect(PeopleFixtures::errors($answer))->toBe(['declaration' => __('accounts_errors.family_changed')])
+            ->and(Person::query()->where('display_name', 'Abdul Karim')->exists())->toBeFalse();
+    })->with(['no name at all' => [[]], 'somebody else' => [['01a2d4b7-e262-7aba-8b32-dc4e1f37faab']]]);
+
+    it('asks nothing of the kind for a child', function (): void {
+        ($this->add)(['name' => 'Rafi', 'birth_date' => '01/05/2020', 'declaration' => false])->assertSessionHasNoErrors();
+        expect(Person::query()->where('display_name', 'Rafi')->exists())->toBeTrue();
+    });
+
+    it('names them when a new birth date makes a dependant a grown-up', function (): void {
+        $tuni = Person::query()->where('display_name', 'Tuni')->sole();
+        [$component, $props] = PeopleFixtures::page("/app/people/{$tuni->id}");
+        expect(AccountsPagesContract::mismatches($component, $props))->toBe([])->and($props['seenBy'])->toBe([['id' => $this->wife->id, 'name' => 'Salma Ali']]);
+        $save = fn (array $seenBy) => PeopleFixtures::form('put', "/app/people/{$tuni->id}/profile", ['birth_date' => '01/02/1950', 'version' => PeopleFixtures::version($tuni),
+            'declaration' => true, 'versions' => ['dependant_permission' => 2], 'seen_by' => $seenBy]);
+
+        expect(PeopleFixtures::errors($save([])))->toBe(['declaration' => __('accounts_errors.family_changed')]);
+        $save([$this->wife->id])->assertSessionHasNoErrors();
+        expect(depConsents($tuni->id))->toHaveKey('dependant_permission');
+    });
+});
 
 it('refuses without the required tick or with the version of another text', function (array $change, string $field): void {
     [$user, $holder] = PeopleFixtures::patient();

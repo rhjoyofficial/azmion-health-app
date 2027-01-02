@@ -65,7 +65,7 @@ const family: HelpPageProps = {
     ...agree,
     step: 'family',
     register: null,
-    family: { person, holder: 'Karim Uddin', declaration: null },
+    family: { person, holder: 'Karim Uddin', declaration: null, seenBy: [] },
 };
 export const steps: Record<string, HelpPageProps> = {
     look,
@@ -95,6 +95,7 @@ export const steps: Record<string, HelpPageProps> = {
     'family of a grown-up': {
         ...family,
         family: {
+            seenBy: [{ id: 'm2', name: 'Selina Begum' }],
             person,
             holder: 'Karim Uddin',
             declaration: text('dependant_permission', true),

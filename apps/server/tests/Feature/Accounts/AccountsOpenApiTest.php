@@ -199,6 +199,18 @@ it('describes the own account and the profiles', function (): void {
         'ticks' => ['signup_required' => true], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn', 'family_id' => $group->id,
     ]);
     oapCall($user, 'post', '/profiles', 422, ['name' => '']);
+
+    // The program of a phone names the adults who will see a grown-up dependant too: the list of the families tells who they are.
+    $wife = PeopleFixtures::adult($group, PeopleFixtures::patient('Salma Ali')[1]);
+    $rows = collect(oapCall($user, 'get', '/families/mine', 200)->json('data.0.members'))->keyBy('id');
+    expect($rows[$wife->id]['sees_dependants'])->toBeTrue()->and($rows[$wife->id]['grown_up'])->toBeFalse();
+    $grown = ['birth_date' => '1950-02-01', 'declaration' => true, 'versions' => ['dependant_permission' => 2]];
+    oapCall($user, 'patch', '/profiles/{id}', 409, $grown, ['id' => $child->id], ['If-Match' => PeopleFixtures::version($child->refresh())]);
+    oapCall($user, 'patch', '/profiles/{id}', 200, [...$grown, 'seen_by' => [$wife->id]], ['id' => $child->id], ['If-Match' => PeopleFixtures::version($child->refresh())]);
+    $row = collect(oapCall($user, 'get', '/families/mine', 200)->json('data.0.members'))->firstWhere('person_id', $child->id);
+    expect($row['grown_up'])->toBeTrue();
+    oapCall($user, 'post', '/families/{id}/invitations', 409, ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'sibling', 'agreed' => true], ['id' => $group->id]);
+    oapCall($user, 'post', '/families/{id}/invitations', 201, ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'sibling', 'agreed' => true, 'dependants' => [$row['id']]], ['id' => $group->id]);
     oapCall($user, 'delete', '/profiles/{id}', 403, ids: ['id' => $added->json('id')], stepUp: false);
     oapCall($user, 'delete', '/profiles/{id}', 204, ids: ['id' => $added->json('id')]);
     oapCall($user, 'post', '/profiles/{id}/restore', 200, ids: ['id' => $added->json('id')]);

@@ -68,12 +68,12 @@ it('asks for the declaration when an edit makes a dependant an adult, on the web
     $adult = '1960-02-01';
 
     srpRefused($side, srpSave($side, $user, $child, $adult), 'declaration_required', 'declaration');
-    srpRefused($side, srpSave($side, $user, $child, $adult, ['declaration' => false, 'versions' => ['dependant_permission' => 1]]), 'declaration_required', 'declaration');
+    srpRefused($side, srpSave($side, $user, $child, $adult, ['declaration' => false, 'versions' => ['dependant_permission' => 2]]), 'declaration_required', 'declaration');
     srpRefused($side, srpSave($side, $user, $child, $adult, ['declaration' => true]), 'consent_text_changed', 'versions');
     srpRefused($side, srpSave($side, $user, $child, $adult, ['declaration' => true, 'versions' => ['dependant_permission' => 9]]), 'consent_text_changed', 'versions');
     expect(srpBirth($child))->toBe('2020-05-01')->and(srpDeclared($child))->toBe(0);
 
-    $saved = srpSave($side, $user, $child, $adult, ['declaration' => true, 'versions' => ['dependant_permission' => 1]]);
+    $saved = srpSave($side, $user, $child, $adult, ['declaration' => true, 'versions' => ['dependant_permission' => 2]]);
 
     $side === 'web' ? $saved->assertSessionHasNoErrors() : $saved->assertOk();
     expect(srpBirth($child))->toBe($adult)->and(srpDeclared($child))->toBe(1);
@@ -91,7 +91,7 @@ it('asks no declaration for a child, for a save without a new birth date, or for
     [$user, $child] = srpFamily();
 
     srpSave('app', $user, $child, '2019-05-01')->assertOk();
-    srpSave('app', $user, $child->refresh(), '2019-05-01', ['name' => 'Tuni Akter', 'declaration' => true, 'versions' => ['dependant_permission' => 1]])->assertOk();
+    srpSave('app', $user, $child->refresh(), '2019-05-01', ['name' => 'Tuni Akter', 'declaration' => true, 'versions' => ['dependant_permission' => 2]])->assertOk();
     expect(srpDeclared($child))->toBe(0);
 
     $own = Person::query()->where('user_id', $user->id)->sole();
@@ -102,7 +102,7 @@ it('asks no declaration for a child, for a save without a new birth date, or for
 
 it('asks again after the declaration was withdrawn', function (): void {
     [$user, $child] = srpFamily();
-    $tick = ['declaration' => true, 'versions' => ['dependant_permission' => 1]];
+    $tick = ['declaration' => true, 'versions' => ['dependant_permission' => 2]];
     srpSave('app', $user, $child, '1960-02-01', $tick)->assertOk();
     $given = (array) DB::table('consent_records')->where('person_id', $child->id)->orderByDesc('id')->first();
     DB::table('consent_records')->insert([...array_diff_key($given, ['id' => 1]), 'action' => 'withdrawn', 'recorded_at' => CarbonImmutable::now()->addMinute()]);
@@ -118,7 +118,7 @@ it('gives the member page the declaration text, and only to who may change the b
 
     expect(AccountsPagesContract::declares($component, 'declaration'))->toBeTrue()
         ->and(AccountsPagesContract::mismatches($component, $props))->toBe([])
-        ->and($props['declaration'])->toMatchArray(['key' => 'dependant_permission', 'version' => 1]);
+        ->and($props['declaration'])->toMatchArray(['key' => 'dependant_permission', 'version' => 2]);
 
     PeopleFixtures::web(ActingFor::asCaregiver($child, ['bookings', 'act_for']));
     [, $props] = PeopleFixtures::page("/app/people/{$child->id}");
