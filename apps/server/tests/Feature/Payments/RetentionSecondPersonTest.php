@@ -127,8 +127,9 @@ it('stands also after older migrations of the second person ran again, and after
     schemaRefuses($shorter, 'needs the agreement of a second person');
     schemaRefuses($commission, 'needs the agreement of a second person');
 })->with([
-    'what 22a wrote' => [['2026_12_30_022000_extend_service_orders']],
-    'what 14a and 22a wrote' => [['2026_12_30_014010_two_people_for_coupons_and_steps', '2026_12_30_022000_extend_service_orders']],
+    'what 22a wrote' => [['2026_12_30_022000_extend_service_orders', '2026_12_31_026044_add_the_indexes_of_the_order_lists']],
+    'what 14a and 22a wrote' => [['2026_12_30_014010_two_people_for_coupons_and_steps', '2026_12_30_022000_extend_service_orders',
+        '2026_12_31_026044_add_the_indexes_of_the_order_lists']],
     'its own' => [['2026_12_31_025005_second_person_for_a_shorter_retention']],
 ]);
 
