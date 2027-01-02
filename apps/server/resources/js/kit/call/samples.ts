@@ -15,6 +15,7 @@ export const waitingState: CallState = {
     ring: null,
     held: null,
     recording: null,
+    aiListens: false,
     consentTalk: null,
     doctor: null,
 };
@@ -83,7 +84,13 @@ export const patientPage: CallPage = {
         bmdcNumber: 'SAMPLE-0001',
     },
     patient: { name: 'Rahima Begum', age: null, sex: null },
-    media: { lines: 540, kbps: 900, reconnectSeconds: 20, maxPeople: 6 },
+    media: {
+        lines: 540,
+        kbps: 900,
+        reconnectSeconds: 20,
+        maxPeople: 6,
+        startsWithPicture: true,
+    },
     enoughMinutes: null,
     channel: 'consults.c1',
     urls: {

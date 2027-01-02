@@ -118,6 +118,8 @@ const ADMIN_NAV_LEAVES = [
     'report-files' => ['reports > report-files', '/admin/exports', ['admin.reports.export']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
+    // WP-26: the services and the backups (AD-59).
+    'system' => ['reports > system', '/admin/system', ['foundation.service_status.read']],
     // WP-25: what was deleted after its time (AD-58).
     'deletions' => ['reports > deletions', '/admin/deletions', ['foundation.backups.read_status']],
     // WP-25: the list of misuse (AD-24).

@@ -308,6 +308,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_rules',
         'admin_settings',
         'admin_staff',
+        'admin_system',
         'admin_videos',
         'video_reports',
         'auth',

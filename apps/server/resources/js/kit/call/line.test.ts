@@ -65,7 +65,13 @@ function line(switches: Pick<Devices, 'soundOn' | 'pictureOn'>) {
         allowed,
         published,
         line: new CallLine(
-            { lines: 540, kbps: 900, reconnectSeconds: 20, maxPeople: 6 },
+            {
+                lines: 540,
+                kbps: 900,
+                reconnectSeconds: 20,
+                maxPeople: 6,
+                startsWithPicture: true,
+            },
             devices,
             {
                 change: nothing,

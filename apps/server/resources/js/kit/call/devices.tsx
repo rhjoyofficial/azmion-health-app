@@ -89,6 +89,11 @@ export function DeviceCheck({
                     className="h-64 w-full sm:h-80"
                 />
             ) : null}
+            {isVideo && !page.media.startsWithPicture && !mine.pictureOn ? (
+                <p className="text-body text-text-secondary">
+                    {t('call.devices.low_data')}
+                </p>
+            ) : null}
             {mine.soundFault === null ? null : (
                 <Alert
                     tone="danger"
@@ -139,13 +144,13 @@ export function DeviceCheck({
                 {mine.hasSound ? null : (
                     <Button
                         variant="secondary"
-                        icon={isVideo ? Camera : Mic}
+                        icon={mine.pictureOn ? Camera : Mic}
                         loading={mine.isOpening && !isEntering}
                         onClick={() => void room.openDevices()}
                         className="max-sm:w-full"
                     >
                         {t(
-                            isVideo
+                            mine.pictureOn
                                 ? 'call.devices.check'
                                 : 'call.devices.check_sound',
                         )}
