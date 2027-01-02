@@ -35,6 +35,7 @@ use Tests\Support\MessageFixtures;
 use Tests\Support\MoveFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
+use Tests\Support\SmallAccount;
 
 /*
  * plan-WP-08 decision 51 (CR-28): when a deletion ends and when it does not. The last notice, the notice that no longer
@@ -665,7 +666,7 @@ it('goes the whole way by itself: notice, seven days, erased', function (): void
  */
 it('erases every account that is closed, each within its wait, and one under a legal hold when the hold is over', function (): void {
     // The tables kept by month (audit log, notices) have months for a while ahead only.
-    app(Partitions::class)->ensureAll(6);
+    SmallAccount::aside(fn () => app(Partitions::class)->ensureAll(6));
     $people = array_map(fn (): array => PeopleFixtures::patient(), range(1, 4));
     foreach ($people as [, $person]) {
         DeletionFixtures::off($person);

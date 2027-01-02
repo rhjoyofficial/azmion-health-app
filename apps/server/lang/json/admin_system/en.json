@@ -56,6 +56,7 @@
     "admin_system.service.recordings": "The recording of calls",
     "admin_system.service.instant_queue": "The line for an instant doctor",
     "admin_system.service.retention": "The nightly deletion",
+    "admin_system.service.seal_lists": "The store of the signed lists",
     "admin_system.service.web": "The website",
     "admin_system.service.scheduler": "The clock of the jobs",
     "admin_system.service.watch": "The watch over the services",

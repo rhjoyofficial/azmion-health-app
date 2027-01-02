@@ -15,7 +15,5 @@ GRANT USAGE ON SCHEMA public TO :"runtime";
 -- What the migrations of this account (the owner) make from now on.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO :"runtime";
--- The nightly copy counts rows at a moment when nobody writes, and has to see the sessions of everybody for it (Foundation\Backups\QuietMoment).
--- It opens no table, but it is wider than it should be: it also shows the words of the queries that other sessions run just now. Package 25h
--- puts a function that only counts in its place.
-GRANT pg_read_all_stats TO :"runtime";
+-- Less than that on the tables that only the seeders change, and the one function it may call to count who writes: the migrations see to both
+-- (App\Core\Database\RuntimeAccount). It is in no group of PostgreSQL: pg_read_all_stats or pg_monitor would show it the queries of the others.

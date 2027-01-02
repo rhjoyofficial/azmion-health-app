@@ -68,6 +68,23 @@ return [
             'report' => false,
         ],
 
+        // The nightly lists of the seals of prescriptions, with RX_SEAL_LIST_DISK=seal_lists (release.md, B5): a store of another company or on
+        // another machine, with keys of its own, whose bucket was made with object lock. Our own Garage has none.
+        'seal_lists' => [
+            'driver' => 's3',
+            'key' => env('SEAL_LISTS_ACCESS_KEY'),
+            'secret' => env('SEAL_LISTS_SECRET_KEY'),
+            'region' => env('SEAL_LISTS_REGION', 'us-east-1'),
+            'bucket' => env('SEAL_LISTS_BUCKET'),
+            'endpoint' => env('SEAL_LISTS_ENDPOINT'),
+            'use_path_style_endpoint' => env('SEAL_LISTS_PATH_STYLE', true),
+            'http' => ['connect_timeout' => 5, 'timeout' => 60],
+            // Each list is written with a day before which nobody can change or delete it (Prescriptions\Support\SealListStore).
+            'object_lock' => true,
+            'throw' => false,
+            'report' => false,
+        ],
+
     ],
 
     /*

@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseHardening;
 use Tests\Support\ServiceFixtures as Svc;
 
 /*
@@ -312,6 +313,7 @@ describe('the migration', function (): void {
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $up = $shape();
         $all = [WP22A_MIGRATION, ...WP22A_ON_TOP];
+        DatabaseHardening::off();
         foreach (array_reverse($all) as $file) {
             (require database_path($file))->down();
         }
@@ -321,6 +323,7 @@ describe('the migration', function (): void {
         foreach ($all as $file) {
             (require database_path($file))->up();
         }
+        DatabaseHardening::on();
         expect($shape())->toBe($up);
     });
 
