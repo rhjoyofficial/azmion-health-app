@@ -159,7 +159,7 @@ function ageProblem(TestResponse $answer): ?string
     return match ($said) {
         null => null,
         __('accounts_errors.relationship_age') => 'relationship_age',
-        default => str_contains($said, (string) __('accounts_errors.birth_date_limit', ['h' => 24])) ? 'birth_date_limit' : $said,
+        default => str_starts_with($said, (string) strstr((string) __('accounts_errors.birth_date_limit'), '{h}', true)) ? 'birth_date_limit' : $said,
     };
 }
 

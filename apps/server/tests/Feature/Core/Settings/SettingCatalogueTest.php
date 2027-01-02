@@ -592,7 +592,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 420 definitions with unique keys and every field', function (): void {
+it('holds 421 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -611,8 +611,8 @@ it('holds 420 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(420)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(420)
+    expect($rows)->toHaveCount(421)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(421)
         ->and($problems)->toBe([]);
 });
 
@@ -794,7 +794,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-25 decisions 21 and 23: the three of the list of misuse, class none.
         // plan-WP-25 decision 25: the three of the scan of uploaded files, class none.
         // plan-WP-26 part 26g: the pause between two messages of the watch, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 297, 'role' => 45, 'spec' => 1]);
+        // plan-WP-26, the walks with a real login: the limit of tried birth dates, class none.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 298, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -976,7 +977,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 420 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 421 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -1025,7 +1026,7 @@ it('seeds exactly the 420 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(420)
+    expect($stored)->toHaveCount(421)
         ->and($problems)->toBe([]);
 });
 
