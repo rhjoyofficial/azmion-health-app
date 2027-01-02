@@ -4,18 +4,13 @@ import { ShieldQuestion } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { firstError } from '@/kit/auth/code-step';
+import { useFocusOnNews } from '@/kit/booking/news-focus';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { NumberMoveProps } from '@/types/auth-pages';
-import {
-    AccountCard,
-    useBusy,
-    useIntoView,
-    usePlainRun,
-    wrapButton,
-} from './account-page';
+import { AccountCard, useBusy, usePlainRun, wrapButton } from './account-page';
 
 /** Stays on the page without a request as well: what the press did is said when the request is gone. */
 export function NumberMoveCard({ move }: { move: NumberMoveProps | null }) {
@@ -25,7 +20,10 @@ export function NumberMoveCard({ move }: { move: NumberMoveProps | null }) {
     const [isAsking, setIsAsking] = useState(false);
     const [isStopped, setIsStopped] = useState(false);
     const [refusal, setRefusal] = useState<string>();
-    const news = useIntoView(refusal ?? isStopped);
+    // The button that was pressed is gone with the request: the words that say what happened have the focus.
+    const news = useFocusOnNews(
+        refusal ?? (isStopped && move === null ? 'stopped' : null),
+    );
 
     const stop = (url: string) =>
         send(
@@ -45,7 +43,11 @@ export function NumberMoveCard({ move }: { move: NumberMoveProps | null }) {
 
     return (
         <>
-            <div ref={news} className="empty:hidden">
+            <div
+                ref={news}
+                tabIndex={-1}
+                className="scroll-mt-28 rounded-lg empty:hidden"
+            >
                 {refusal ? (
                     <Alert tone="danger" announce title={refusal} />
                 ) : isStopped && move === null ? (
@@ -72,7 +74,10 @@ export function NumberMoveCard({ move }: { move: NumberMoveProps | null }) {
                     <Button
                         variant="danger"
                         className={`${wrapButton} self-start max-sm:w-full`}
-                        onClick={() => setIsAsking(true)}
+                        onClick={() => {
+                            setRefusal(undefined);
+                            setIsAsking(true);
+                        }}
                     >
                         {t('accounts.number_move.confirm')}
                     </Button>
