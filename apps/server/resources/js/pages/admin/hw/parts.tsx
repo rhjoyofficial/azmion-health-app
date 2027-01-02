@@ -1,5 +1,6 @@
 // Parts of AD-64 and AD-66 (plan-WP-24 decision 27): a health worker registers the patient beside them. The worker types, the patient looks at
 // it, ticks and reads the code out. The page never says whether the number has an account before that code was right.
+import { SeenBy, besideNames } from '@/kit/accounts/seen-by';
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import {
@@ -302,7 +303,9 @@ export function JoinFamily({
     sending: Sending;
 }) {
     const { t } = useI18n();
-    const { person, holder, declaration } = family;
+    const { person, holder, seenBy } = family;
+    const declaration =
+        family.declaration && besideNames(family.declaration, seenBy);
     const [relationship, setRelationship] = useState('');
     const { ticks, setTick } = useConsentTicks(
         declaration === null ? [] : [declaration],
@@ -339,6 +342,7 @@ export function JoinFamily({
                         : {
                               relationship,
                               declaration: true,
+                              seen_by: seenBy.map((one) => one.id),
                               versions: {
                                   [declaration.key]: declaration.version,
                               },
@@ -375,7 +379,9 @@ export function JoinFamily({
                     checked={ticks[declaration.key] === true}
                     onCheckedChange={(checked) => setTick(declaration, checked)}
                     error={errors.declaration}
-                />
+                >
+                    <SeenBy name={person.name} people={seenBy} />
+                </ConsentTextBlock>
             )}
             <Button type="submit" className={wrap} loading={busy === url}>
                 {t('assist.family_submit')}

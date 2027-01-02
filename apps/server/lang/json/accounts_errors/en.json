@@ -19,6 +19,8 @@
     "accounts_errors.correction_needs_declaration": "With this birth date the person is an adult. The family has to make that change with their declaration.",
     "accounts_errors.correction_with_refusal": "You changed the profile and refused the request. Choose one of the two.",
     "accounts_errors.data_request_closed": "This request is already closed. Nothing was changed.",
+    "accounts_errors.dependants_agreed_required": "Tick this only when they have agreed.",
+    "accounts_errors.family_changed": "Your family has changed since this page was opened. Please read the names again and tick once more.",
     "accounts_errors.declaration_required": "For an adult you need to tick this declaration.",
     "accounts_errors.dependant_has_live_items": "They still have a booking or something open. You can remove them when it is finished or cancelled.",
     "accounts_errors.erasure_blocked": "This account cannot be deleted yet. Some of its data still has to be kept.",

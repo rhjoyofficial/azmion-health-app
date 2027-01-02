@@ -40,7 +40,7 @@
     "assist.family_text": "This number belongs to {holder}. {name} joins that family. No second login is made.",
     "assist.relation": "{name} is to {holder}",
     "assist.relation_needed": "Choose one.",
-    "assist.declared": "{name} has agreed that {holder} looks after their health care here",
+    "assist.declared": "{name} has agreed that {holder} looks after their health care here, and that every adult of that family sees and manages it too",
     "assist.declared_needed": "This must be ticked for a grown-up.",
     "assist.family_submit": "Add and start helping",
     "assist.pin": "The patient chooses their PIN later, alone, on their own phone. Never do it for them.",

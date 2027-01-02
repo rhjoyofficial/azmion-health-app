@@ -328,6 +328,8 @@ export type ProfilePageProps = {
  */
 export type FamilyMemberPageProps = {
     person: PersonView;
+    /** The other adults of the family, named beside the declaration and sent back with it as `seen_by`. */
+    seenBy: FamilyName[];
     /** The member row in a group shared with the viewer; null for a person the viewer only cares for. */
     membership: {
         groupId: string;
@@ -378,6 +380,9 @@ export type FamilyMemberPageProps = {
         back: string;
     };
 };
+
+/** Somebody of a family by the row there (Support\FamilySight): a page sends back the ids of the names it showed. */
+export type FamilyName = { id: string; name: string };
 
 /** PA-93 language, digits, large text, low data (WB-27): GET /app/account/preferences (ASSUMPTION (accepted 22 Dec): the plan names only the PUT). */
 export type PreferencesPageProps = {
@@ -513,6 +518,8 @@ export type AddDependantPageProps = {
     documents: ConsentDocument[];
     /** The `dependant_permission` declaration for an adult dependant (decision 26). */
     declaration: AccountConsentText;
+    /** The other adults of the group, named beside the declaration and sent back with it as `seen_by`. */
+    seenBy: FamilyName[];
     actions: {
         /**
          * POST { name, birth_date, sex, upazila_id, preferred_language, blood_group, relationship, ticks,
@@ -533,6 +540,8 @@ export type PersonGroupRef = {
 export type InviteAdultPageProps = {
     /** The viewer's held group; null when none yet (the invitation creates it, decision 11). */
     group: PersonGroupRef | null;
+    /** The dependants at or over the own-account age: the new adult will see them, so they must have agreed. */
+    grownDependants: FamilyName[];
     pending: SentInvitationRow[];
     /**
      * The 6-digit code of the invitation just sent, to pass on by voice (decision 14); null otherwise.
@@ -544,7 +553,7 @@ export type InviteAdultPageProps = {
     stepUp: AccountStepUp;
     problem: AuthProblem | null;
     actions: {
-        /** POST { phone, confirmed: true, relationship }: step-up and cool-off. */
+        /** POST { phone, confirmed: true, relationship, agreed, dependants: the ids of `grownDependants` }: step-up and cool-off. */
         submit: string;
         back: string;
     };

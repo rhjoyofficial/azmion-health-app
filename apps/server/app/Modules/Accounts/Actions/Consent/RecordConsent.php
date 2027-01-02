@@ -55,6 +55,7 @@ final class RecordConsent
      * @param  string|null  $purpose  one purpose of the text alone (the AI listening switch); null for the whole text
      * @param  string|null  $deviceSessionId  the device when the request has none yet (sign-up); else the request's own
      * @param  string|null  $heardByDoctorId  only for `doctor_verbal`: the doctor who heard the yes (plan-WP-16 decision 24)
+     * @param  list<string>|null  $seenBy  the persons named beside the yes for a grown-up dependant, for the audit line (FamilySight)
      *
      * @throws AccountsProblem consent_text_changed (409), consent_document_refused (422)
      * @throws NotFoundHttpException the giver may not give this for the person
@@ -73,13 +74,14 @@ final class RecordConsent
         ?int $recordingOffsetMs = null,
         ?string $deviceSessionId = null,
         ?string $heardByDoctorId = null,
+        ?array $seenBy = null,
     ): ConsentRecord {
         $this->assertShape($action, $method, $context, $proofRef, $recordingOffsetMs, $heardByDoctorId);
         $this->assertDocument($document, $purpose);
         $this->assertGiver($givenBy, $personId, $method, $context);
 
         return $this->write($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs,
-            $deviceSessionId ?? $this->context->deviceSessionId(), $heardByDoctorId);
+            $deviceSessionId ?? $this->context->deviceSessionId(), $heardByDoctorId, $seenBy);
     }
 
     /**
@@ -160,6 +162,7 @@ final class RecordConsent
         }
     }
 
+    /** @param  list<string>|null  $seenBy */
     private function write(
         string $personId,
         ConsentDocument $document,
@@ -174,8 +177,9 @@ final class RecordConsent
         ?int $recordingOffsetMs,
         ?string $deviceSessionId,
         ?string $heardByDoctorId = null,
+        ?array $seenBy = null,
     ): ConsentRecord {
-        return DB::transaction(function () use ($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs, $deviceSessionId, $heardByDoctorId): ConsentRecord {
+        return DB::transaction(function () use ($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs, $deviceSessionId, $heardByDoctorId, $seenBy): ConsentRecord {
             $record = new ConsentRecord;
             $record->forceFill([
                 'person_id' => $personId,
@@ -197,6 +201,7 @@ final class RecordConsent
             $this->audit->audit("consent.{$action}", $record, after: [
                 'key' => $document->key, 'version' => $document->version, 'action' => $action, 'context' => $context,
                 ...($purpose === null ? [] : ['purpose' => $purpose]),
+                ...($seenBy === null ? [] : ['seen_by' => $seenBy]),
             ]);
 
             return $record;

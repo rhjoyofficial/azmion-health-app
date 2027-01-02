@@ -16,6 +16,7 @@ use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Accounts\Support\Scope;
@@ -26,7 +27,7 @@ use Illuminate\Support\Str;
 /**
  * Adds a dependant of any age to a family (plan-WP-08 decision 13, FR-ACC-03): the person without a login, the member
  * row, the sign-up consent the adult ticks for them, and at or over the own-account age the declaration that they agreed.
- * With no group named, the actor's first group is made in the same transaction (decision 11). All or nothing.
+ * That tick also says they agreed to the other adults of the family, whose names stood beside it (FamilySight). With no group named, the actor's first group is made in the same transaction (decision 11). All or nothing.
  */
 final class AddDependant
 {
@@ -40,6 +41,7 @@ final class AddDependant
         private readonly ComputeCompleteness $completeness,
         private readonly ConsentRows $consent,
         private readonly RecordConsent $record,
+        private readonly FamilySight $sight,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -51,9 +53,10 @@ final class AddDependant
      * @param  array<array-key, mixed>  $versions
      * @param  string|null  $shownLocale  the language of the texts the form showed; null: the one of the request
      * @param  string|null  $codeId  the code that the actor read out to a health worker, the proof of what they said (plan-WP-24 decision 27)
+     * @param  list<string>  $seenBy  the rows of the other adults whose names the form showed
      * @return array{person: Person, groupId: string}
      */
-    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared, ?string $shownLocale = null, ?string $codeId = null): array
+    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared, ?string $shownLocale = null, ?string $codeId = null, array $seenBy = []): array
     {
         $birth = CarbonImmutable::parse((string) $fields['birth_date'], 'UTC');
         $this->birthDate->assertPossible($birth);
@@ -65,7 +68,7 @@ final class AddDependant
         // One id for every attempt: a request acts for one person only, so a retry must not make another one (review L2).
         $personId = (string) Str::uuid7();
 
-        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale, $codeId): array {
+        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale, $codeId, $seenBy): array {
             $texts = $this->consent->held($shownLocale, ...ConsentStatus::SIGN_UP_KEYS, ...($needsDeclaration ? [self::DECLARATION] : []));
             $documents = $texts->except(self::DECLARATION);
             $this->consent->assertTicked($documents, $ticks, $versions);
@@ -81,6 +84,8 @@ final class AddDependant
             $this->families->lock($groupId);
             // Read again under the lock: the actor may have been removed while this request waited for it.
             $this->families->manager($actor, $groupId);
+
+            $named = $declaration === null ? null : FamilySight::assertShown($this->sight->others($actor, $groupId), $seenBy, 'declaration');
 
             $now = $this->clock->now();
             $person = new Person;
@@ -100,7 +105,7 @@ final class AddDependant
                 $this->record->handle($person->id, $doc, ($ticks[$key] ?? null) === true ? 'given' : 'withdrawn', $method, 'dependant', $actor, proofRef: $codeId);
             }
             if ($declaration !== null) {
-                $this->record->handle($person->id, $declaration, 'given', $method, 'dependant', $actor, proofRef: $codeId);
+                $this->record->handle($person->id, $declaration, 'given', $method, 'dependant', $actor, proofRef: $codeId, seenBy: $named);
             }
             $this->families->syncRoles($groupId);
 

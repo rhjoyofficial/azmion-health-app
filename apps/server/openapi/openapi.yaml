@@ -3673,8 +3673,13 @@ paths:
                                     type: [string, 'null']
                                     enum: [A+, A-, B+, B-, AB+, AB-, O+, O-]
                                 declaration:
-                                    description: The adult dependant agreed (needed at or over the own-account age).
+                                    description: The adult dependant agreed (needed at or over the own-account age), also to every adult of the family.
                                     type: boolean
+                                seen_by:
+                                    description: The member ids of the other adults of the family (sees_dependants) whose names stood beside the declaration.
+                                    type: array
+                                    maxItems: 50
+                                    items: { type: string, format: uuid }
                                 versions:
                                     type: object
                                     additionalProperties:
@@ -4779,7 +4784,7 @@ paths:
         post:
             operationId: addDependant
             summary: Add a dependant with the consent I give for them.
-            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), consent_text_changed (409), family_full (409).'
+            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), consent_text_changed (409), family_changed (409), family_full (409).'
             tags: [Profiles]
             security:
                 - bearer: []
@@ -4836,8 +4841,13 @@ paths:
                                 shownLocale:
                                     { $ref: '#/components/schemas/ShownLocale' }
                                 declaration:
-                                    description: The adult dependant agreed (needed at or over the own-account age).
+                                    description: The adult dependant agreed (needed at or over the own-account age), also to every adult of the family.
                                     type: boolean
+                                seen_by:
+                                    description: The member ids of the other adults of the family (sees_dependants) whose names stood beside the declaration.
+                                    type: array
+                                    maxItems: 50
+                                    items: { type: string, format: uuid }
                                 family_id:
                                     type: [string, 'null']
                                     format: uuid
@@ -4865,7 +4875,7 @@ paths:
         patch:
             operationId: updateProfile
             summary: Change the profile of a person I manage or act for.
-            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), declaration_required (422), consent_text_changed (409).'
+            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), declaration_required (422), consent_text_changed (409), family_changed (409).'
             tags: [Profiles]
             security:
                 - bearer: []
@@ -4899,8 +4909,13 @@ paths:
                                     type: [string, 'null']
                                     enum: [A+, A-, B+, B-, AB+, AB-, O+, O-]
                                 declaration:
-                                    description: The adult dependant agreed (needed at or over the own-account age).
+                                    description: The adult dependant agreed (needed at or over the own-account age), also to every adult of the family.
                                     type: boolean
+                                seen_by:
+                                    description: The member ids of the other adults of the family (sees_dependants) whose names stood beside the declaration.
+                                    type: array
+                                    maxItems: 50
+                                    items: { type: string, format: uuid }
                                 versions:
                                     type: object
                                     additionalProperties:
@@ -5445,7 +5460,7 @@ paths:
         post:
             operationId: inviteAdult
             summary: Step-up. Invite an adult into the family by phone number.
-            description: 'Problems: step_up_required (403), cooloff_active (409), invite_self (422), already_member (409), family_full (409), too_many_attempts (429).'
+            description: 'Problems: step_up_required (403), cooloff_active (409), invite_self (422), already_member (409), family_full (409), dependants_agreed_required (422), family_changed (409), too_many_attempts (429).'
             tags: [Family]
             security:
                 - bearer: []
@@ -5469,6 +5484,14 @@ paths:
                                     {
                                         $ref: '#/components/schemas/Relationship',
                                     }
+                                agreed:
+                                    description: Every grown-up dependant of the family agreed to the new adult (needed when there is one).
+                                    type: boolean
+                                dependants:
+                                    description: The member ids of the grown-up dependants whose names were shown.
+                                    type: array
+                                    maxItems: 50
+                                    items: { type: string, format: uuid }
             responses:
                 '201': { $ref: '#/components/responses/IssuedInvitation' }
                 '401': { $ref: '#/components/responses/Problem' }
@@ -9148,6 +9171,8 @@ components:
                                 relationship,
                                 joined_at,
                                 in_use,
+                                sees_dependants,
+                                grown_up,
                             ]
                         properties:
                             id:
@@ -9168,6 +9193,12 @@ components:
                                 type: string
                                 format: date-time
                             in_use:
+                                type: boolean
+                            sees_dependants:
+                                description: This adult sees and manages the record of every dependant. Name them beside the declaration for a grown-up dependant, and send their ids as seen_by.
+                                type: boolean
+                            grown_up:
+                                description: A dependant at or over the own-account age. Name them before an adult is invited, and send their ids as dependants.
                                 type: boolean
         ConsentRow:
             type: object

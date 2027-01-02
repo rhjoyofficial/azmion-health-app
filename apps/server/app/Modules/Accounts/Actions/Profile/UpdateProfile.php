@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\PersonAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,7 @@ final class UpdateProfile
         private readonly ComputeCompleteness $completeness,
         private readonly ConsentRows $consent,
         private readonly RecordConsent $record,
+        private readonly FamilySight $sight,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -43,16 +45,17 @@ final class UpdateProfile
      * @param  array<array-key, mixed>  $versions  document key => the version of the text the form showed
      * @param  bool  $declared  the declaration that an adult dependant agreed
      * @param  string|null  $shownLocale  the language of that text; null: the one of the request
+     * @param  list<string>  $seenBy  the rows of the other adults of the family whose names stood beside the declaration
      * @return string the version after the save
      */
-    public function handle(User $actor, string $personId, array $fields, ?string $version, array $versions = [], bool $declared = false, ?string $shownLocale = null): string
+    public function handle(User $actor, string $personId, array $fields, ?string $version, array $versions = [], bool $declared = false, ?string $shownLocale = null, array $seenBy = []): string
     {
         $allowed = array_intersect(self::FIELDS, $this->access->editableFields($actor, $personId));
         if (array_diff(array_keys($fields), $allowed) !== []) {
             throw new AccountsProblem('field_not_allowed');
         }
 
-        return DB::transaction(function () use ($actor, $personId, $fields, $version, $versions, $declared, $shownLocale): string {
+        return DB::transaction(function () use ($actor, $personId, $fields, $version, $versions, $declared, $shownLocale, $seenBy): string {
             $current = ETag::check('persons', $personId, $version);
             $person = Person::query()->findOrFail($personId);
             $changed = array_filter($fields, fn (?string $value, string $field): bool => $value !== self::now($person, $field), ARRAY_FILTER_USE_BOTH);
@@ -62,7 +65,7 @@ final class UpdateProfile
                 if ($person->user_id === $actor->id) {
                     $this->birthDate->assertOwnAccountAge($birth);
                 } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {
-                    $this->declare($actor, $person, $versions, $declared, $shownLocale);
+                    $this->declare($actor, $person, $versions, $declared, $shownLocale, $seenBy);
                 }
             }
 
@@ -88,15 +91,17 @@ final class UpdateProfile
      * form and in this transaction, that they agreed; a refused save writes neither (review RW8A-SEC, M1).
      *
      * @param  array<array-key, mixed>  $versions
+     * @param  list<string>  $seenBy
      */
-    private function declare(User $actor, Person $person, array $versions, bool $declared, ?string $shownLocale): void
+    private function declare(User $actor, Person $person, array $versions, bool $declared, ?string $shownLocale, array $seenBy): void
     {
         if (! $declared) {
             throw new AccountsProblem('declaration_required', 422, 'declaration');
         }
         $document = $this->consent->held($shownLocale, AddDependant::DECLARATION)->firstOrFail();
         ConsentRows::assertVersion($document, $versions);
-        $this->record->handle($person->id, $document, 'given', 'in_app_tick', 'dependant', $actor);
+        $named = FamilySight::assertShown($this->sight->othersOf($actor, $person->id), $seenBy, 'declaration');
+        $this->record->handle($person->id, $document, 'given', 'in_app_tick', 'dependant', $actor, seenBy: $named);
     }
 
     private static function now(Person $person, string $field): ?string

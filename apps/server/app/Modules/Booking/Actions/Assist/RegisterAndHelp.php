@@ -30,7 +30,7 @@ final readonly class RegisterAndHelp
      * @param  string  $phone  the number of the look-up, which the code must have gone to
      * @param  array<string, string|null>  $fields  column of `persons` => value
      * @param  array{ticks: array<string, bool>, versions: array<string, int>, shown: string}  $consent
-     * @param  array{relationship: Relationship, declared: bool, version: int|null}|null  $family
+     * @param  array{relationship: Relationship, declared: bool, version: int|null, seenBy: list<string>}|null  $family
      * @return AssistSession|null null: the number has an account, and its holder has not said yet who the person is to them
      *
      * @throws BookingProblem `look_up_first`: the code is not theirs, was used, or is too old

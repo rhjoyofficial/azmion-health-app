@@ -58,7 +58,7 @@ final class ProfilesController
     {
         $user = AccountPages::user($request);
         $person = BindPerson::person($request);
-        $update->handle($user, $person->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request));
+        $update->handle($user, $person->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request), $request->seenBy());
 
         return $this->answer($person->refresh(), $resource->forApi($user, $person));
     }
@@ -69,7 +69,7 @@ final class ProfilesController
         $user = AccountPages::user($request);
         $groupId = $request->input('family_id');
         $added = $add->handle($user, is_string($groupId) ? strtolower($groupId) : null, $request->fields(), $request->relationship(),
-            $request->ticks(), $request->versions(), $request->declared(), ShownLocale::of($request));
+            $request->ticks(), $request->versions(), $request->declared(), ShownLocale::of($request), seenBy: $request->seenBy());
 
         return $this->answer($added['person']->refresh(), [...$resource->forApi($user, $added['person']), 'family_id' => $added['groupId']])->setStatusCode(201);
     }
