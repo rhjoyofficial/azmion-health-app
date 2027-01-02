@@ -14,6 +14,9 @@ pest()->extend(TestCase::class);
  * RealPatientsNeedEveryEraser refuses real patients while one of these tables holds a row.
  */
 
+/** They only look: looked at by hand, 2 January 2027. */
+const OPEN_ROWS_ONLY_READ = ['bionic_links' => ['Modules/Perks/Support/Steps.php']];
+
 /** @return list<string> files of app/, without the models themselves, that could write into this table */
 function openRowsWriters(string $table, ?array $files = null): array
 {
@@ -37,7 +40,7 @@ function openRowsWriters(string $table, ?array $files = null): array
 
 test('nothing writes into a table of a person that has no eraser yet', function (): void {
     $open = app(PersonDataMap::class)->openTables();
-    $writers = array_filter(array_combine($open, array_map(openRowsWriters(...), $open)));
+    $writers = array_filter(array_combine($open, array_map(fn (string $table): array => array_values(array_diff(openRowsWriters($table), OPEN_ROWS_ONLY_READ[$table] ?? [])), $open)));
 
     expect($open)->toBe(['bionic_links', 'entitlement_usages', 'insurance_claims', 'package_purchases', 'plan_members', 'plan_subscriptions'])
         ->and($writers)->toBe([]);

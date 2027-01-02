@@ -41,7 +41,7 @@ function onPageRead(): array
     $plan = (string) file_get_contents(database_path('data/retention-plan.php'));
     $vendors = array_map(fn (AiKind $kind): string => "ai.adapter.{$kind->adapter()}", AiKind::cases());
     $limits = array_map(fn (string $name): string => "rate_limits.{$name}", array_filter(RateLimitShape::LIMITERS,
-        fn (string $name): bool => preg_match("/throttle:{$name}\\b|\\(\\s*'{$name}'\\s*[,)]/", $code) === 1));
+        fn (string $name): bool => preg_match("/throttle:{$name}\\b|\\(\\s*'{$name}'\\s*[,)]|LIMITER = '{$name}';/", $code) === 1));
 
     return array_values(array_filter(array_column(require database_path('data/settings-catalogue.php'), 'key'),
         fn (string $key): bool => str_contains($code, "'{$key}'") || str_contains($plan, "'{$key}'") || in_array($key, [...$vendors, ...$limits], true)));

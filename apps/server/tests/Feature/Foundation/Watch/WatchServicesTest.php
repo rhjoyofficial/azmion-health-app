@@ -94,7 +94,7 @@ it('is silent at one red, and tells every admin at the second one in a row', fun
 
 it('names the service in the language of each admin, and since when', function (): void {
     $this->admins[0]->forceFill(['locale' => 'en'])->save();
-    $this->admins[1]->forceFill(['locale' => 'bn'])->save();
+    $this->admins[1]->forceFill(['locale' => 'bn', 'digits' => 'bangla'])->save();
     $this->parts['calls']->fault = 'no answer';
     ($this->look)(2);
     $text = fn (int $admin): string => Notification::query()->where('user_id', $this->admins[$admin]->id)->sole()->body_enc;
@@ -224,7 +224,7 @@ it('tells it without the database when the database is what died', function (): 
     expect($this->sms->handed)->toBe([]);
     ($this->look)();
     expect(array_map(fn ($one): string => $one->to, $this->sms->handed))->toEqualCanonicalizing(WATCH_PHONES)
-        ->and($this->sms->handed[0]->body)->toContain('ডেটাবেস')
+        ->and($this->sms->handed[0]->body)->toContain('the database does not answer')
         ->and(Mail::mailer('array')->getSymfonyTransport()->messages())->toHaveCount(2);
     ($this->look)(29);
     expect($this->sms->handed)->toHaveCount(2);

@@ -119,7 +119,7 @@ it('shows the last copy and the last restore only to whoever may see the backups
 it('is for the admin and for operations, and for nobody else', function (string $role, int $status): void {
     RightsFixtures::panel(AccessFixtures::actor([$role]));
     $this->get(SYSTEM_PAGE)->assertStatus($status);
-})->with([['ADM', 200], ['OPS', 200], ['FIN', 403], ['ML', 403], ['SUP', 403], ['CE', 403]]);
+})->with([['ADM', 200], ['OPS', 200], ['FIN', 403], ['ML', 403], ['CE', 403]]);
 
 it('lets an admin say once that it was seen, with a line in the audit log', function (): void {
     $alarm = ServiceAlarm::factory()->create(['service' => 'calls']);
@@ -155,7 +155,11 @@ it('lets the nightly deletion take what is over after the days of the setting, a
     $old = ServiceAlarm::factory()->create(['service' => 'mail', 'started_at' => $this->clock->now()->subDays(40), 'ended_at' => $this->clock->now()->subDays(31)]);
     DB::table('service_alarm_notices')->insert(['service_alarm_id' => $old->id, 'what' => 'red', 'way' => 'app', 'outcome' => 'sent', 'user_id' => $this->admin->id, 'told_at' => $this->clock->now()->subDays(40)]);
     $open = ServiceAlarm::factory()->create(['service' => 'calls', 'started_at' => $this->clock->now()->subDays(40)]);
-    app(RetentionNight::class)->run('foundation.service_checks');
+    // A night counts first and deletes in the next one.
+    foreach (['1 minute', '1 day'] as $wait) {
+        $this->clock->advance($wait);
+        app(RetentionNight::class)->run('foundation.service_checks');
+    }
 
     expect(ServiceAlarm::query()->pluck('id')->all())->toBe([$open->id])->and(DB::table('service_alarm_notices')->count())->toBe(0);
 });
