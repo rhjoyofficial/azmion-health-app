@@ -103,6 +103,7 @@ use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\RealPatientsNeedEveryEraser;
 use App\Core\Settings\Checks\RecordingFloorBelowVideoFloor;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\RxCheckAddress;
@@ -191,6 +192,7 @@ final class CoreServiceProvider extends ServiceProvider
             DeviceAccountsCoverFamily::class,          // 7
             TriageOnWhileHelpersOn::class,             // 8
             SampleModeNeedsPublishedRules::class,      // 11
+            RealPatientsNeedEveryEraser::class,
             BrandColourTokenFormat::class,
             BrandColoursPassContrast::class,           // 14
             BrandNameBnLength::class,

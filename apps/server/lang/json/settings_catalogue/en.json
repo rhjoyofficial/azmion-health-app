@@ -360,7 +360,7 @@
     "settings_catalogue.vault.ocr.label": "AI text reading of uploads",
     "settings_catalogue.vault.ocr.description": "AI text reading of vault uploads.",
     "settings_catalogue.ai.indicator.label": "AI indicator in calls",
-    "settings_catalogue.ai.indicator.description": "Show the AI indicator in calls.",
+    "settings_catalogue.ai.indicator.description": "Say on the page of a call that the AI is listening, while it writes down what is said.",
     "settings_catalogue.ai.vendor_mode.label": "AI vendor mode",
     "settings_catalogue.ai.vendor_mode.description": "Which AI vendor mode runs: fake, test vendor or self-hosted.",
     "settings_catalogue.ai.adapter.stt_batch.label": "AI vendor: batch speech to text",

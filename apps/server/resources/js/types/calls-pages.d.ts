@@ -121,6 +121,8 @@ export type CallMedia = {
     reconnectSeconds: number;
     /** Why: "the call is full". Who: all. Basis: D6. */
     maxPeople: number;
+    /** Why: whoever saves data joins by sound and switches the camera on by hand. Who: all. Basis: FR-WEB-06. */
+    startsWithPicture: boolean;
 };
 
 /** Every write is POST but `checklist` (PUT); null = not for this person. */
@@ -207,6 +209,8 @@ export type CallState = {
     held: CallHeld | null;
     /** Why: "this call is recorded", or why not; the word is `call.recording.<value>`; null: nothing to say. Who: all. Basis: D26. */
     recording: CallRecording | null;
+    /** Why: the sign "AI is listening", only when the office has switched the sign on and it is true. Who: all. Basis: FR-CALL-12. */
+    aiListens: boolean;
     /** Why: the talk in which the patient says yes by voice; null: there is none. Who: all. Basis: D24. */
     consentTalk: CallConsentTalk | null;
     /** Why: the bar of the doctor. Who: doctor; else null. Basis: D17, D18. */

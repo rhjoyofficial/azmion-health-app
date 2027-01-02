@@ -360,7 +360,7 @@
     "settings_catalogue.vault.ocr.label": "আপলোডের এআই লেখা পড়া",
     "settings_catalogue.vault.ocr.description": "ভল্টে আপলোড করা ফাইলের এআই দিয়ে লেখা পড়া।",
     "settings_catalogue.ai.indicator.label": "কলে এআই চিহ্ন",
-    "settings_catalogue.ai.indicator.description": "কলে এআই চিহ্ন দেখানো।",
+    "settings_catalogue.ai.indicator.description": "এআই যখন কলের কথা লিখে নেয়, তখন কলের পাতায় জানানো যে এআই শুনছে।",
     "settings_catalogue.ai.vendor_mode.label": "এআই ভেন্ডর মোড",
     "settings_catalogue.ai.vendor_mode.description": "কোন এআই ভেন্ডর মোড চলে: নকল, পরীক্ষার ভেন্ডর, বা নিজস্ব সার্ভারে।",
     "settings_catalogue.ai.adapter.stt_batch.label": "এআই ভেন্ডর: একসাথে কথা থেকে লেখা",
