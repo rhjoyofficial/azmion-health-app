@@ -71,6 +71,7 @@ jobs:
           python3 scripts/spec-settings.py --check
           python3 scripts/spec-permissions.py --check
           python3 scripts/ai-contract.py --check
+          python3 scripts/check-server-env.py
 
       - &php
         name: Setup PHP 8.5

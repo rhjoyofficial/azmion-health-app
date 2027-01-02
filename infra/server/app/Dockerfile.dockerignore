@@ -1,0 +1,38 @@
+# Read by Docker because it has the name of the Dockerfile beside it. What stands here never comes into the image.
+.env
+.env.*
+*.pem
+*.key
+*.log
+.git*
+.editorconfig
+**/.DS_Store
+# Made on a developer PC, made anew in the image.
+vendor
+node_modules
+public/build
+public/hot
+public/storage
+bootstrap/cache/*
+bootstrap/ssr
+storage/app/*
+storage/framework/cache/data/*
+storage/framework/cache/locks/*
+storage/framework/cache/sheets
+storage/framework/sessions/*
+storage/framework/testing
+storage/framework/views/*
+storage/framework/down
+storage/framework/maintenance.php
+storage/logs/*
+# Tests and sample people.
+tests
+phpunit.xml
+phpstan.neon
+pint.json
+.phpunit*
+openapi
+scripts
+database/sample
+resources/**/*.test.ts
+resources/**/*.test.tsx

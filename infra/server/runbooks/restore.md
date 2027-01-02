@@ -29,6 +29,8 @@ The long text behind this page, with every special case: `infra/local/backup/REA
 
    You should see `the database lies in the volume dorodi_pgdata_new`. It never writes over a volume that is there already.
 5. **Point the database at it.** In `/etc/dorodi/server.env`: `PGDATA_VOLUME=dorodi_pgdata_new`, then `dc up -d postgres`, then `dc ps postgres` until it says `healthy`.
+   - The accounts and their passwords come back too, as they were then. A password of the database that was changed since: change it again.
+   - The copy is older than the last release? Then `dc run --rm owner php artisan migrate --force` first. Only `owner` may change tables.
 6. **Delete again what was deleted since.** With the time of step 1:
 
    ```sh

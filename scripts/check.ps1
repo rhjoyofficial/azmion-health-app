@@ -28,6 +28,7 @@ $steps = @(
     @{ Name = 'Spec yardstick spec/03 (permissions)'; Py = @('scripts/spec-permissions.py', '--check') }
     # The AI service (plan-WP-20): its contract is the one the PHP tests hold, then ruff, mypy and pytest in its own image.
     @{ Name = 'AI service: one contract';    Py = @('scripts/ai-contract.py', '--check') }
+    @{ Name = 'Settings of a server: none forgotten'; Py = @('scripts/check-server-env.py') }
     @{ Name = 'AI service: Python checks and tests'; Script = 'scripts/check-ai-service.ps1' ; Only = 'Tests' }
     # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
     # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12

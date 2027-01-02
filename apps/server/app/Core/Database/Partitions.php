@@ -111,11 +111,17 @@ final class Partitions
      * Both steps need the table for themselves for a moment. A run that does not get it within two seconds leaves the month for the
      * next night, so that nobody who writes meanwhile waits longer than that behind it.
      *
+     * Only the owner of a table can do it. On a server the app is not (infra/server/postgres/runtime-account.sql): there an empty month stays,
+     * which costs nothing.
+     *
      * @return list<string> names of the partitions dropped now
      */
     public function dropEmptyBefore(string $table, CarbonInterface $before): array
     {
         $this->assertPartitioned($table);
+        if (! $this->ownsTable($table)) {
+            return [];
+        }
 
         $dropped = [];
         foreach (DB::select('SELECT c.relname AS name FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = ?::regclass ORDER BY c.relname', [$table]) as $partition) {
@@ -130,6 +136,11 @@ final class Partitions
         }
 
         return $dropped;
+    }
+
+    private function ownsTable(string $table): bool
+    {
+        return (bool) DB::scalar("SELECT pg_has_role(current_user, relowner, 'USAGE') FROM pg_class WHERE oid = ?::regclass", [$table]);
     }
 
     private function hasRows(string $partition): bool

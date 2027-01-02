@@ -15,10 +15,13 @@
 
    ```
    APP_URL=https://new.example
-   TRUSTED_HOSTS=old.example
+   SITE_ADDRESSES=https://new.example, https://old.example
+   TRUSTED_HOSTS=app,old.example
    ```
 
-4. `dc up -d app horizon scheduler reverb`
+   `app` stays there always: the call server calls us by that name. `VITE_REVERB_HOST` gets the new name too.
+
+4. `dc up -d web app horizon scheduler reverb`
 5. The old name shows the same pages. Do not send people on by a redirect for `/bn/rx/...` and `/en/rx/...`: the number on the paper is typed in there, and a redirect loses what was sent.
 6. Take three real papers: one of this week, one of last year, the oldest you have. Scan each with a phone. You should see the page that checks the paper, with a yes after the six digits of the number are typed in.
 7. The same with the company that sends our SMS and with the bank: tell them the new address, **before** step 3. The bank calls us back at an address of ours.

@@ -5,7 +5,7 @@
 
 Whoever has this secret can enter any call and listen. **Seen by a stranger? Do not wait for a quiet hour,** and read [data-breach.md](data-breach.md) too.
 
-The name and the secret stand at three places, all in `/etc/dorodi/server.env` or a file made from it: the call server (`LIVEKIT_KEYS`), our app (`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) and the recorder. The file of the call server (`livekit.yaml`) also holds the **name** of the key under `webhook: api_key:`.
+The name and the secret stand at three places, all in `/etc/dorodi/server.env` or a file made from it: the call server (`LIVEKIT_KEYS`), our app (`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) and the recorder. The call server also needs the **name** of the key for its notices (`webhook: api_key:`); `compose.yaml` takes it from `LIVEKIT_API_KEY`.
 
 ## Steps
 
@@ -26,14 +26,14 @@ The name and the secret stand at three places, all in `/etc/dorodi/server.env` o
 
    Then `dc up -d livekit`. You should see it `Up`. Now both keys open it.
 5. Put the new name and secret into `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, take the line `NEW_SECRET` out, and start everything that uses them: `dc up -d app horizon scheduler recorder`
-6. In `livekit.yaml` set `webhook: api_key:` to the **new name**.
+6. Nothing to do by hand: the name under `webhook: api_key:` follows `LIVEKIT_API_KEY` with the next step.
 7. Take the old line out of `LIVEKIT_KEYS`, then `dc up -d livekit`.
 8. Look: `dc ps livekit` says `Up` and not `Restarting`. The health page shows the call server green. Two people of the house make one test call and hear each other.
 9. `shred -u /etc/dorodi/server.env.before`. Write the new secret on the paper in the safe and cross the old one out.
 
 ## It does not start
 
-`dc logs --tail 20 livekit` says `api_key is required to use webhooks`: the name under `webhook:` is not one of `LIVEKIT_KEYS`. Step 6 was forgotten, or has a typing mistake. Put the right name in and start it again.
+`dc logs --tail 20 livekit` says `api_key is required to use webhooks`: the name under `webhook:` is not one of `LIVEKIT_KEYS`. `LIVEKIT_API_KEY` and `LIVEKIT_KEYS` do not have the same name. Put the right one in and start it again.
 
 Calls connect but never begin: the app still has the old secret. Step 5 again.
 
