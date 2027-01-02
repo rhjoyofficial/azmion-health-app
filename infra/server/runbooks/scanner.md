@@ -25,4 +25,4 @@
 
 ## Tried
 
-On 2 January 2027 with the real ClamAV 1.5.5 on a machine of GitHub, with the two containers as `compose.yaml` has them and through our own client: ready after 12 seconds; the harmless test text found as it is, in a zip and in a PDF; files past a limit reported; without `AlertExceedsMax` the scanner is not believed; no way out and no place to write; new signatures fetched in 5 seconds and taken by the running scanner in 12. Steps 2 to 5 of this page, a full memory, and the health page on a server were not walked.
+On 2 January 2027 with the real ClamAV 1.5.5 on a machine of GitHub, with the two containers as `compose.yaml` has them and through our own client: ready after 12 seconds; the harmless test text found as it is, in a zip and in a PDF; files past a limit reported; without `AlertExceedsMax` the scanner is not believed; no way out (the same program that fetches in the other container fails here) and no place to write; new signatures fetched in seconds and taken by the running scanner in 8 to 12. Full use: 1.4 GB. Steps 2 to 5 of this page, a full memory, and the health page on a server were not walked.
