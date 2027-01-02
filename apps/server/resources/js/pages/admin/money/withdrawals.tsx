@@ -146,6 +146,11 @@ function WhoAndWhat({ row }: { row: OfficeWithdrawalRow }) {
                     {t(`money_office.payout_problem.${row.problem}`)}
                 </p>
             )}
+            {row.readyTaka < 0 && row.problem !== 'payout_below_zero' ? (
+                <p className="text-body text-text-primary">
+                    {t('money_office.payout_problem.payout_below_zero')}
+                </p>
+            ) : null}
             {row.signal === null ? null : (
                 <div className="flex flex-wrap items-center gap-3">
                     {row.signal.isRed ? (
@@ -189,15 +194,20 @@ function RequestCard({
             <div className="flex flex-wrap gap-3 empty:hidden">
                 {row.decideUrl === null ? null : (
                     <>
-                        <Button
-                            className="max-sm:w-full"
-                            aria-label={t('money_office.withdrawals.agree_to', {
-                                name,
-                            })}
-                            onClick={() => onStep({ kind: 'agree', row })}
-                        >
-                            {t('money_office.withdrawals.agree')}
-                        </Button>
+                        {row.readyTaka < 0 ? null : (
+                            <Button
+                                className="max-sm:w-full"
+                                aria-label={t(
+                                    'money_office.withdrawals.agree_to',
+                                    {
+                                        name,
+                                    },
+                                )}
+                                onClick={() => onStep({ kind: 'agree', row })}
+                            >
+                                {t('money_office.withdrawals.agree')}
+                            </Button>
+                        )}
                         <Button
                             variant="secondary"
                             className="max-sm:w-full"

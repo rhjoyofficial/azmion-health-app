@@ -289,7 +289,7 @@
     "money_office.payout_problem.payout_no_account": "There is no account to pay to.",
     "money_office.payout_problem.payout_on_hold": "The payouts of this doctor are stopped.",
     "money_office.payout_problem.payout_account_new": "The account was changed a short time ago. Money can go to it after the waiting time.",
-    "money_office.payout_problem.payout_below_zero": "After a refund the balance of this doctor is below zero.",
+    "money_office.payout_problem.payout_below_zero": "After a refund this doctor owes us money. Nothing can be paid out until new earnings have filled it.",
     "money_office.holds.title": "Stopped payouts",
     "money_office.holds.none": "No payouts are stopped.",
     "money_office.holds.stopped": "Stopped",

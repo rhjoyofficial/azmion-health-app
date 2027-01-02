@@ -289,7 +289,7 @@
     "money_office.payout_problem.payout_no_account": "টাকা পাঠানোর অ্যাকাউন্ট দেওয়া নেই।",
     "money_office.payout_problem.payout_on_hold": "এই ডাক্তারের টাকা পাঠানো বন্ধ আছে।",
     "money_office.payout_problem.payout_account_new": "অ্যাকাউন্টটি সম্প্রতি বদলানো হয়েছে। অপেক্ষার সময় শেষ হলে টাকা পাঠানো যাবে।",
-    "money_office.payout_problem.payout_below_zero": "একটি ফেরতের পর এই ডাক্তারের হিসাব শূন্যের নিচে।",
+    "money_office.payout_problem.payout_below_zero": "একটি ফেরতের পর এই ডাক্তারের কাছে আমাদের পাওনা আছে। নতুন আয়ে তা পূরণ না হওয়া পর্যন্ত কোনো টাকা পাঠানো যাবে না।",
     "money_office.holds.title": "টাকা পাঠানো বন্ধ",
     "money_office.holds.none": "কারও টাকা পাঠানো বন্ধ নেই।",
     "money_office.holds.stopped": "বন্ধ",
