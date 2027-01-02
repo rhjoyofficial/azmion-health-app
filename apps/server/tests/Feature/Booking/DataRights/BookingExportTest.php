@@ -93,12 +93,15 @@ it('holds the booking, its form, the danger questions and the recording, in the 
         ->toContain('Booked: 2027-01-15 12:00 · me')
         ->toContain("Form for the doctor: {$question['label_en']} · ".IntakeFixtures::PROBLEM)
         ->toContain('Questions about danger signs: 2027-01-15 12:00 · none of these signs')
-        ->toContain("Recording for the doctor: 2027-01-15 12:00 · {$note->duration_s} · seconds · The recording itself is not in this copy. You can listen to it on the page of the consult.")
-        ->and($all)->not->toContain($note->file_id)->not->toContain('Rahima fever');
+        ->toContain("Recording for the doctor: 2027-01-15 12:00 · {$note->duration_s} · seconds · recordings/1.m4a")
+        ->and($all)->not->toContain($note->file_id)->not->toContain('Rahima fever')
+        // The sound itself, as it was recorded: whoever fetches the copy can listen to it.
+        ->and(str_contains($all, (string) file_get_contents(base_path('tests/Fixtures/Sound/chrome-aac.mp4'))))->toBeTrue();
     $appointment = wp12a_e_only($resources, 'Appointment')[0];
     expect($appointment)->toMatchArray(['id' => $booking->id, 'status' => 'pending', 'start' => '2027-01-18T03:00:00Z', 'end' => '2027-01-18T03:30:00Z'])
         ->and($appointment['participant'][0]['actor'])->toBe(['reference' => "Patient/{$this->person->id}"])
         ->and(array_column($appointment['extension'], 'valueInteger'))->toBe([$note->duration_s])
+        ->and(data_get(array_column($appointment['extension'], 'valueAttachment'), '0.url'))->toBe('recordings/1.m4a')
         ->and(wp12a_e_only($resources, 'QuestionnaireResponse'))->toHaveCount(2)
         ->and(data_get(wp12a_e_only($resources, 'QuestionnaireResponse'), '0.item.0.answer.0.valueString'))->toBe(IntakeFixtures::PROBLEM);
 });
@@ -233,7 +236,7 @@ it('has a word in both languages for every state, reason and kind it can meet', 
         'booking_label.first', 'booking_label.follow_up', 'booking_label.bmdc_follow_up', 'booking_danger.clear', 'booking_danger.emergency_shown',
         'booking_by.office', 'booking_by.system', 'booking_by.helper', 'booking_by.doctor', 'booking_doctor_out.cancel', 'booking_doctor_out.pass',
         'booking_doctor_out.reschedule', 'booking_pass.pending', 'booking_pass.accepted', 'booking_pass.declined', 'booking_pass.lapsed', 'booking_pass.not_needed',
-        'booking_to', 'booking_seconds', 'booking_recording_on_page', 'booking_status.call_not_held', 'booking_alert_call',
+        'booking_to', 'booking_seconds', 'booking_status.call_not_held', 'booking_alert_call',
     ];
     $missing = [];
     foreach (['bn', 'en'] as $locale) {
