@@ -212,6 +212,8 @@ describe('sample:seed', function (): void {
             $expected = match ($code) {
                 'ML' => ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'],
                 'FAD' => ['fad@sample.dorodi.invalid', 'pat@sample.dorodi.invalid'],
+                // Whoever is on duty or leads a shift is an approved doctor first (ApproveDoctor).
+                'DOC' => ['doc@sample.dorodi.invalid', 'dut@sample.dorodi.invalid', 'sup@sample.dorodi.invalid'],
                 default => [$user->email],
             };
 
