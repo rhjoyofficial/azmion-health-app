@@ -322,7 +322,7 @@ it('takes the longest waiting first and at most so many in one run', function ()
         $this->clock->advance('1 second');
     }
     $this->clock->advance('2 minutes');
-    (new ScanWaitingFilesJob(most: 2))->handle(app(FileScans::class));
+    (new ScanWaitingFilesJob(batch: 2))->handle(app(FileScans::class));
 
     expect(DB::table('files')->where('scan_state', 'clean')->orderBy('id')->pluck('id')->all())->toBe(array_slice($ids, 0, 2));
 });
