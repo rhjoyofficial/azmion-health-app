@@ -10,7 +10,9 @@ use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\ScannerCheck;
+use App\Core\Health\Checks\SchedulerCheck;
 use App\Core\Health\Checks\StorageCheck;
+use App\Core\Health\Checks\WebCheck;
 use App\Modules\Booking\Support\QueueRunnerCheck;
 use App\Modules\Calls\Support\CallsCheck;
 use App\Modules\Calls\Support\RecordingsCheck;
@@ -18,6 +20,7 @@ use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
 use App\Modules\Foundation\Backups\BackupsCheck;
 use App\Modules\Payments\Support\NightCheck;
+use App\Modules\Prescriptions\Support\SealListsCheck;
 use App\Modules\Support\Support\DangerWordsCheck;
 use App\Modules\Support\Support\LateComplaintsCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
@@ -49,6 +52,7 @@ return [
         QueueRunnerCheck::class,
         RetentionCheck::class,
         BackupsCheck::class,
+        SealListsCheck::class,
     ],
 
     // Each network check gives up after this many seconds.
@@ -72,5 +76,38 @@ return [
 
     // Results are reused for this many seconds, so repeated calls do not re-run the checks.
     'cache_seconds' => 10,
+
+    // The watch (`services:watch`, app/Modules/Foundation/Watch): every check above but `not`, and these two.
+    'watch' => [
+        'more' => [WebCheck::class, SchedulerCheck::class],
+        // They tell by themselves (WatchBackupsJob).
+        'not' => [BackupsCheck::class],
+        // Also by SMS to the phones of `support.alarm_phones`: without these three no patient reaches a doctor.
+        'by_sms' => ['calls', 'database', 'web'],
+        // Work that waits for somebody, not a service that has stopped: told once a day, not every half hour.
+        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention', 'seal_lists'],
+        // What a dead service takes along is no alarm of its own.
+        'needs' => [
+            'queue' => ['cache'],
+            'scheduler' => ['cache'],
+            'ai' => ['cache', 'queue', 'scheduler'],
+            'instant_queue' => ['cache', 'queue', 'scheduler'],
+            'calls_look' => ['cache', 'queue', 'scheduler'],
+            'critical_alerts' => ['cache', 'scheduler'],
+            'recordings' => ['cache', 'queue', 'scheduler', 'storage'],
+            'film_cutter' => ['cache', 'queue', 'scheduler'],
+            'film_room' => ['cache', 'storage'],
+            // These read a setting, and the settings are read through the cache.
+            ...array_fill_keys(['file_references', 'money_night', 'danger_words', 'late_complaints', 'retention'], ['cache']),
+        ],
+        // The app as the other containers reach it, by a name that stands in TRUSTED_HOSTS.
+        'web' => [env('HEALTH_APP_URL', 'http://app:8000').'/up', env('HEALTH_APP_URL', 'http://app:8000').'/bn'],
+        'web_seconds' => 5,
+        // `name:port` of the web server in front (infra/server/compose.yaml); empty on a PC, which has none.
+        'front' => env('HEALTH_FRONT', ''),
+        // On the disk that all parts share: the sign of the clock of our jobs, and what the watch must know without a database.
+        'clock' => storage_path('framework/clock'),
+        'folder' => storage_path('framework/watch'),
+    ],
 
 ];

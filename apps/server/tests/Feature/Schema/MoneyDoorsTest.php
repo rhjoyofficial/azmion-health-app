@@ -16,6 +16,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseHardening;
 use Tests\Support\PayFixtures;
 
 /*
@@ -232,6 +233,7 @@ it('puts the guards back word for word on the way down, and the doors on the way
     $migration = require database_path('migrations/'.MONEY_DOORS.'.php');
     $withDoors = $bodies();
 
+    DatabaseHardening::off();
     $migration->down();
     expect($bodies())->toHaveCount(5)->and($events())->toBe('core_refuse_change')->and(Schema::hasColumn('payments', 'hold_note'))->toBeFalse()
         ->and(DB::table('pg_proc')->whereIn('proname', ['payment_events_guard', 'payments_hold_note_guard'])->count())->toBe(0);
@@ -239,6 +241,7 @@ it('puts the guards back word for word on the way down, and the doors on the way
         expect($built)->toContain($squeeze($body))->and($body)->not->toContain('sample_reset');
     }
     $migration->up();
+    DatabaseHardening::on();
     expect($bodies())->toBe($withDoors)->and($events())->toBe('payment_events_guard');
 });
 

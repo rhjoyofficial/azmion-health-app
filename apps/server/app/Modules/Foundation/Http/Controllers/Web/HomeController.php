@@ -6,6 +6,9 @@ namespace App\Modules\Foundation\Http\Controllers\Web;
 
 use App\Core\Auth\Contracts\DoctorsDay;
 use App\Core\Auth\Contracts\PickedPerson;
+use App\Core\Ui\HomeAsk;
+use App\Core\Ui\HomePart;
+use App\Core\Ui\PatientHome;
 use App\Core\Ui\SharedUiProps;
 use App\Core\Ui\StaffHome;
 use App\Models\User;
@@ -16,18 +19,30 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Inertia\Support\Header;
 
-/** The surface homes (plan-WP-07 route table): placeholders until their WPs, AD-03 role picker on the admin home. */
+/** The surface homes (plan-WP-07 route table): of a patient (PA-15), of a doctor (DC-04), and of the staff with the role picker (AD-03). */
 final class HomeController
 {
-    public function patient(Request $request): Response
+    /** PA-15 (WP-26): what each module has to say about the person who is picked. Every part is a closure, so the open page can ask for one again. */
+    public function patient(Request $request, PatientHome $home): Response
     {
         $user = $request->user();
+        // Bound by Accounts (plan-WP-08 decision 2, PA-17), which this module may not name.
+        $people = $user instanceof User && app()->bound(PickedPerson::class) ? app(PickedPerson::class) : null;
+        // Saves the question about the picker alone: who may see what, and the access log, never listen to what a browser says.
+        $isAgain = $request->header(Header::PARTIAL_COMPONENT) === 'patient/home';
+        $picker = $user instanceof User && ! $isAgain ? $people?->picker($request, $user) : null;
+        $personId = $picker['currentId'] ?? ($user instanceof User ? $people?->currentId($request, $user) : null);
+        $ask = $user instanceof User && $personId !== null ? new HomeAsk($user, $personId) : null;
 
         return Inertia::render('patient/home', [
-            'comingIn' => (string) __('auth.home.signed_in'),
-            // plan-WP-08 decision 2 (PA-17): bound by Accounts, which this module may not name.
-            'picker' => $user instanceof User && app()->bound(PickedPerson::class) ? app(PickedPerson::class)->picker($request, $user) : null,
+            'picker' => fn (): ?array => $picker ?? ($user instanceof User ? $people?->picker($request, $user) : null),
+            'emergencyUrl' => fn (): string => $home->emergencyUrl($ask),
+            'next' => fn (): array => $home->one(HomePart::NEXT, $ask),
+            'doctor' => fn (): array => $home->one(HomePart::DOCTOR, $ask),
+            'waits' => fn (): array => $home->waits($ask),
+            'ways' => fn (): array => $home->ways($ask),
         ]);
     }
 

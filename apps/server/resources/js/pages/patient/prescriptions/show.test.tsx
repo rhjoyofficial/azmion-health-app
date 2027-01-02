@@ -15,6 +15,7 @@ vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
 
 const caregiver: RxPatientPaper = {
     barName: 'Rahima Begum',
+    isOwn: false,
     listUrl: '/app/people/p1/prescriptions',
     person: { name: 'Rahima Begum', hasLogin: true },
     words: {
@@ -100,6 +101,7 @@ const caregiver: RxPatientPaper = {
 const own: RxPatientPaper = {
     ...caregiver,
     barName: null,
+    isOwn: true,
     startUrl: '/app/prescriptions/r1/start',
     reminders: [
         {
@@ -171,6 +173,12 @@ it('says to everybody who should open it before the first dose, and to a caregiv
     expect(screen.queryByText(w('en', 'rx_my.note.title'))).toBeNull();
     expect(screen.queryByText(w('en', 'rx_my.bells.title'))).toBeNull();
     expect(screen.queryByText(w('en', 'rx_my.start.title'))).toBeNull();
+});
+
+it('does not ask somebody to open in the own login what they have just opened there', () => {
+    show(own);
+
+    expect(document.querySelector('[data-first-dose]')).toBeNull();
 });
 
 it('answers the note, once for two quick taps', async () => {

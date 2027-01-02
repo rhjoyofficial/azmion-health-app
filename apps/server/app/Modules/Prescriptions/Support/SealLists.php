@@ -8,11 +8,8 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Audit\AuditSubjectReader;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Filesystem\Factory as Disks;
-use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -26,7 +23,7 @@ final readonly class SealLists
 
     private const string WRITTEN = 'prescription.seal_list_written';
 
-    public function __construct(private Disks $disks, private AuditLogger $audit, private AuditSubjectReader $trail) {}
+    public function __construct(private SealListStore $store, private AuditLogger $audit, private AuditSubjectReader $trail) {}
 
     /** @return array<string, string> name => hash of every list we wrote, the oldest first */
     public function written(): array
@@ -40,10 +37,18 @@ final readonly class SealLists
         return $lists;
     }
 
+    /** The path of the last list we wrote, or null when there is none yet. */
+    public function last(): ?string
+    {
+        $last = $this->trail->lastWritten('prescription_versions', self::WRITTEN);
+
+        return $last === null ? null : self::FOLDER.'/'.$last['list_file'];
+    }
+
     /** @return list<string> the names of what lies there, ours or not */
     public function onDisk(): array
     {
-        return array_values(array_map(basename(...), $this->disk()->files(self::FOLDER)));
+        return array_values(array_map(basename(...), $this->store->disk()->files(self::FOLDER)));
     }
 
     /** When the look began that wrote this list; null when the name is none of ours. */
@@ -56,7 +61,7 @@ final readonly class SealLists
     /** @return array<string, string>|null id of the version => key and hashes; null when this is not the text we wrote */
     public function read(string $name, string $hash): ?array
     {
-        $text = $this->disk()->get(self::FOLDER.'/'.$name);
+        $text = $this->store->disk()->get(self::FOLDER.'/'.$name);
         if ($text === null || ! hash_equals($hash, hash('sha256', $text))) {
             return null;
         }
@@ -70,7 +75,8 @@ final readonly class SealLists
     }
 
     /**
-     * Writes a new list, reads it back and puts its hash into the audit log: all of it or nothing.
+     * Writes a new list, reads it back and puts its hash into the audit log: all of it or nothing. In a store with a lock nobody can take it away
+     * until the audit log that knows it ends; without that entry it would count as not ours.
      *
      * @param  non-empty-array<string, string>  $lines  id of the version => key and hashes
      * @param  CarbonImmutable  $begun  when the look began: what was signed later may stand in it, what was signed before does
@@ -82,24 +88,18 @@ final readonly class SealLists
         $text = implode('', array_map(static fn (string $id, string $line): string => "{$id} {$line}\n", array_keys($lines), $lines));
         $name = $begun->utc()->format('Y-m-d-His').'-'.strtolower(Str::random(8)).'.txt';
         $path = self::FOLDER.'/'.$name;
+        $until = $this->trail->keptUntil($begun);
         try {
-            DB::transaction(function () use ($lines, $text, $name, $path): void {
+            DB::transaction(function () use ($lines, $text, $name, $path, $until): void {
                 // The log knows subjects with a row only: the last version of the list stands for it.
                 $subject = PrescriptionVersion::query()->findOrFail(array_key_last($lines));
                 $this->audit->audit(self::WRITTEN, $subject, after: ['list_file' => $name, 'list_line_count' => count($lines), 'list_sha256' => hash('sha256', $text)]);
-                if ($this->disk()->put($path, $text) !== true || $this->disk()->get($path) !== $text) {
-                    throw new RuntimeException('the disk did not take the list');
-                }
+                $this->store->write($path, $text, $until);
             });
         } catch (Throwable $broken) {
             // A half list would be reported as not ours. Where nothing can be deleted it stays, and is reported.
-            rescue(fn () => $this->disk()->delete($path), report: false);
+            rescue(fn () => $this->store->disk()->delete($path), report: false);
             throw $broken;
         }
-    }
-
-    private function disk(): Filesystem
-    {
-        return $this->disks->disk((string) config('core.rx_seal.list_disk'));
     }
 }

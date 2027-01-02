@@ -19,6 +19,7 @@ use App\Modules\Booking\Support\TimeOrder;
 use App\Modules\Foundation\Http\AuthPages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /**
@@ -70,6 +71,8 @@ final readonly class BookBesideController
         $help = InOpenSession::help($request);
         $verdict = $check->handle($help->login, $help->personId(), $request->version(), $request->signs());
         if ($verdict->isEmergency) {
+            // The back key must not show the questions as answered: the browser asks the server anew.
+            Inertia::clearHistory();
             $answer = self::to($help, 'emergency');
 
             return $verdict->checkId === null ? $answer : $answer->with(self::JUST_ANSWERED, $verdict->checkId);

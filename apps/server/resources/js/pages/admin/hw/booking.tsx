@@ -243,6 +243,12 @@ export default function HelpBooking(page: HelpBookingPageProps) {
                                 totalLabel={t('assist.pay_total')}
                                 totalTaka={pay.toPayTaka}
                             />
+                            {consent.isGiven ? null : (
+                                <Alert
+                                    tone="warning"
+                                    title={t('assist.pay_without_yes')}
+                                />
+                            )}
                             <p className="text-body text-text-secondary">
                                 {t(
                                     payUrl === null

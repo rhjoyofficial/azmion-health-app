@@ -28,14 +28,15 @@ LEFT_OUT = {
     r"SESSION_(COOKIE|CONNECTION|TABLE|STORE|PATH|DOMAIN|SAME_SITE|HTTP_ONLY|PARTITIONED_COOKIE|EXPIRE_ON_CLOSE)": "right as they are",
     r"REVERB_(SERVER.*|MAX_REQUEST_SIZE|SCALING_CHANNEL|PULSE_.*|TELESCOPE_.*)": "right as they are",
     r"REVERB_APP_(ACCEPT_.*|ACTIVITY_.*|MAX_CHANNELS_.*|MAX_MESSAGE_SIZE|PING_INTERVAL|RATE_.*)": "right as they are",
-    r"FILES_(DISK|BUCKET)_.*|AWS_URL|HEALTH_(LIMITER_STORE|STORAGE_DISK)|GARAGE_METRICS_URL": "right as they are",
-    r"BACKUP_ROOT|FILM_FOLDER|RECORDINGS_FOLDER": "folders of the container, set or right in compose.yaml",
+    r"FILES_(DISK|BUCKET)_.*|AWS_URL|HEALTH_(LIMITER_STORE|STORAGE_DISK|APP_URL)|GARAGE_METRICS_URL": "right as they are",
+    r"BACKUP_ROOT|FILM_FOLDER|RECORDINGS_FOLDER|HEALTH_FRONT": "folders and names of the containers, set or right in compose.yaml",
     r"AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY": "compose.yaml makes them from S3_ACCESS_KEY and S3_SECRET_KEY",
     r"APP_FAKER_LOCALE|DEV_UI_KIT|SAMPLE_LOGIN_PIN|SMS_PRACTICE_PER_SECOND|PHP_CLI_SERVER_WORKERS|VITE_(APP_NAME|REVERB_APP_KEY)": "for a developer PC",
 }
 
 # What has to stand in the example, word for word.
-FIXED = {"APP_ENV": "production", "APP_DEBUG": "false", "DEV_MESSAGES": "false", "PAGE_POLICY": "report", "LIVEKIT_RECORDER": "true"}
+FIXED = {"APP_ENV": "production", "APP_DEBUG": "false", "DEV_MESSAGES": "false", "PAGE_POLICY": "report", "LIVEKIT_RECORDER": "true",
+         "RX_SEAL_LIST_DISK": "seal_lists"}
 SECRET = re.compile(r"(SECRET|PASSWORD|TOKEN|_KEYS?$|KEY_ID$)")
 # They look like a secret by their name and are none.
 NO_SECRET = {"REVERB_APP_KEY"}

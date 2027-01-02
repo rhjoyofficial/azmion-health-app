@@ -36,6 +36,13 @@ final class UpcomingBookings
             SQL, [$personId, PgArray::literal(BookingStatus::AHEAD), $slotId, $exceptBookingId]);
     }
 
+    /** Has this person a consult with this doctor that begins after this moment and was not called off? One that is over counts too. */
+    public function hasWithDoctor(string $personId, string $doctorId, CarbonImmutable $after): bool
+    {
+        return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)->where('scheduled_start', '>', $after)
+            ->whereIn('status', [...BookingStatus::AHEAD, BookingStatus::Completed->value])->exists();
+    }
+
     /** How many bookings this login made that wait for a payment and may still be paid. */
     public function unpaidOf(string $userId): int
     {

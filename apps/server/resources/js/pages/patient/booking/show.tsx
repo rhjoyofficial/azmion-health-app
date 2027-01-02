@@ -24,6 +24,7 @@ import { ConsentSection } from '@/kit/booking/consent-section';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import { LeaveGuard } from '@/kit/booking/leave-guard';
 import { useLeaveWords } from '@/kit/booking/leave-words';
+import { LineRules } from '@/kit/booking/line-rules';
 import { RefundLine } from '@/kit/booking/refund-line';
 import { SlotPicker } from '@/kit/booking/slot-picker';
 import { VoiceRecorder } from '@/kit/booking/voice-recorder';
@@ -300,6 +301,9 @@ export default function BookingShow(props: BookingShowPage) {
                                     {t('booking_mine.show.call')}
                                 </a>
                             </Button>
+                        ) : null}
+                        {own?.callClosed ? (
+                            <Alert tone="info" title={own.callClosed} />
                         ) : null}
                         {own?.recordingUrl ? (
                             <Button
@@ -635,6 +639,14 @@ function Rules({ rules }: { rules: CancelRules }) {
     const { t, digits, grouping } = useI18n();
     const number = (value: number) => formatNumber(value, { digits, grouping });
     const percent = formatShare(rules.lateRefundBp, { digits, grouping });
+
+    if (rules.line !== null) {
+        return (
+            <div className="border-t border-border-default pt-4">
+                <LineRules rules={rules.line} />
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col gap-2 border-t border-border-default pt-4">

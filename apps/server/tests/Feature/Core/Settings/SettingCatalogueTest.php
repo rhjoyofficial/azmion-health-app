@@ -157,6 +157,7 @@ const CATALOGUE_DEPARTURES = [
     'retention.brake_rows' => 'plan-WP-25 decision 9: above so many rows the nightly deletion stops',
     'retention.brake_percent' => 'plan-WP-25 decision 9: above such a part of the table it stops',
     'retention.brake_least_rows' => 'plan-WP-25 decision 9: so few rows never stop it',
+    'monitoring.repeat_minutes' => 'plan-WP-26 part 26g: when a service that is still down is told again',
     'retention.service_checks.days' => 'plan-WP-25: how long the minute checks of the services stay',
     'retention.backups.days' => 'plan-WP-25 decision 3 (there backup.keep_days): under this name a shorter time takes a second person',
     'backup.full_weekday' => 'plan-WP-25 decision 2: the day of the full copy',
@@ -588,7 +589,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 419 definitions with unique keys and every field', function (): void {
+it('holds 420 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -607,8 +608,8 @@ it('holds 419 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(419)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(419)
+    expect($rows)->toHaveCount(420)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(420)
         ->and($problems)->toBe([]);
 });
 
@@ -755,7 +756,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(419)
+        ->and(count(catalogueRows()))->toBe(420)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -789,7 +790,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none; decisions 1 to 6: three of the backups.
         // plan-WP-25 decisions 21 and 23: the three of the list of misuse, class none.
         // plan-WP-25 decision 25: the three of the scan of uploaded files, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 296, 'role' => 45, 'spec' => 1]);
+        // plan-WP-26 part 26g: the pause between two messages of the watch, class none.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 297, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -971,7 +973,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 419 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 420 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -1020,7 +1022,7 @@ it('seeds exactly the 419 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(419)
+    expect($stored)->toHaveCount(420)
         ->and($problems)->toBe([]);
 });
 
@@ -1113,7 +1115,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 48: AnswerHoursInOrder joins (ServicesServiceProvider, 22b).
     // 47: DoctorChatIsFree is gone, a chat with a doctor can be paid (WP-21b).
     // 48: LooksKeptAsLongAsTheRecord joins (Core provider, plan-WP-25 decision 7).
-    expect($checks)->toBe(48)
+    // 49: RealPatientsNeedEveryEraser joins (Core provider, plan-WP-26 part 9).
+    expect($checks)->toBe(49)
         ->and($problems)->toBe([]);
 });
 

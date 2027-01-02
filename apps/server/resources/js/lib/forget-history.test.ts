@@ -251,6 +251,8 @@ describe('one rule, one place', () => {
             'kit/i18n/messages.ts',
             // The form of the contact page: that address has no session, so its answer says nothing about one.
             'site/send-json.ts',
+            // Says that a page broke, to an address anybody may write to (PolicyReportController): nobody reads the answer.
+            'kit/theme/page-guard.tsx',
         ];
         const asking = filesWith(/\bfetch\((?!\))/);
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Support;
 
 use App\Models\User;
+use App\Modules\Accounts\Support\PersonGuard;
+use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\Consult;
@@ -13,13 +15,18 @@ use App\Modules\Calls\Models\Recording;
 /** The address of the call of a booking, while somebody may still come into its room and calls are switched on. "A doctor now" has none before a doctor said yes. A doctor comes to the workspace, where the call is one part (plan-WP-19 decision 4). And the address of its recording. */
 final readonly class WayToCall implements CallDoor
 {
-    public function __construct(private PracticeLock $lock, private MayWatch $may) {}
+    public function __construct(private PracticeLock $lock, private MayWatch $may, private PersonGuard $people) {}
 
-    public function forPatient(string $bookingId, string $personId): ?string
+    public function forPatient(User $viewer, string $bookingId, string $personId): ?string
     {
         $consult = $this->openConsult($bookingId);
 
-        return $consult === null ? null : "/app/people/{$personId}/consults/{$consult}/call";
+        return $consult === null || $this->people->basisOf($viewer, $personId, Scope::Consults) === null ? null : "/app/people/{$personId}/consults/{$consult}/call";
+    }
+
+    public function isOpen(string $bookingId): bool
+    {
+        return $this->openConsult($bookingId) !== null;
     }
 
     public function forDoctor(string $bookingId): ?string

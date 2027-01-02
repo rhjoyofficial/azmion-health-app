@@ -1,6 +1,6 @@
 // "This call is recorded", on every side and as long as it is so (plan-WP-16 decision 26). It comes from the server; the page never works
 // it out. The doctor also gets the sentence to say aloud, and the way on when the recorder does not come.
-import { Circle, CircleSlash } from 'lucide-react';
+import { Circle, CircleSlash, Sparkles } from 'lucide-react';
 import { Button } from '@/kit/actions/button';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -41,6 +41,15 @@ export function RecordingLine({
                 />
                 {t(`call.recording.${recording}`)}
             </p>
+            {view.state.aiListens ? (
+                <p
+                    role="status"
+                    className="flex min-w-0 items-center gap-2 text-body text-text-primary"
+                >
+                    <Icon icon={Sparkles} size="sm" />
+                    {t('call.ai_listens')}
+                </p>
+            ) : null}
             {isRunning && doctor !== null ? (
                 <p className="text-body-strong text-text-primary">
                     {t('call.recording.say')}

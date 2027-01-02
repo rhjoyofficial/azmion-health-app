@@ -10,6 +10,7 @@ use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
 use App\Modules\Calls\Actions\Room\EndCall;
+use App\Modules\Calls\Contracts\AiInCall;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Enums\Decision;
@@ -25,6 +26,7 @@ use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\DoctorStillBusy;
 use App\Modules\Calls\Support\MayEnter;
 use App\Modules\Calls\Support\RecordingShown;
+use App\Modules\Calls\Support\RecordingWish;
 use App\Modules\Calls\Support\Sides;
 use App\Modules\Calls\Support\StorageRoom;
 use Carbon\CarbonImmutable;
@@ -47,6 +49,7 @@ final class CallState
         private readonly CallBooking $bookings,
         private readonly ConsentTalk $talk,
         private readonly RecordingShown $recording,
+        private readonly AiInCall $ai,
         private readonly BeginWithoutRecording $without,
         private readonly StorageRoom $room,
         private readonly DoctorStillBusy $busy,
@@ -63,6 +66,7 @@ final class CallState
         $people = $open === null ? new Collection : CallParticipant::query()->where('call_session_id', $open->id)->orderBy('joined_at')->orderBy('id')->get();
         $there = $people->where('connected', true)->values();
         $isOver = ! in_array($consult->status, ConsultStatus::OPEN, true);
+        $recording = $isOver ? null : $this->recording->of($consult, $open);
 
         return [
             'now' => self::iso($this->clock->now()),
@@ -79,7 +83,9 @@ final class CallState
             'people' => $this->people($there, $userId, $consult),
             'me' => $this->me($people, $userId),
             'ring' => $this->ring($open),
-            'recording' => $isOver ? null : $this->recording->of($consult, $open),
+            'recording' => $recording,
+            // The AI gets the sound of a recording that is kept for more than the proof of a yes by voice. The switch is off by default.
+            'aiListens' => $recording === 'runs' && $consult->recording_mode !== RecordingWish::OFF && $this->settings->bool('ai.indicator') && $this->ai->hears($consult->booking_id),
             'consentTalk' => $isOver ? null : $this->consentTalk($open),
             'held' => $consult->status !== ConsultStatus::Interrupted->value || $session === null ? null : [
                 'until' => self::iso($session->decide_until),

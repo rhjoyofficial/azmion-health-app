@@ -74,6 +74,8 @@ it('tells the person and not the caregiver who may not see it, on the page, in t
         ->and($theirs['notes'])->toBe([])
         // The one line that reaches everybody, because it is always there.
         ->and([$mine['person'], $theirs['person']])->toBe(array_fill(0, 2, ['name' => $this->person->display_name, 'hasLogin' => true]))
+        // Who has the own login open does not read that they should open it there; that hangs on who reads and never on a note.
+        ->and([$mine['isOwn'], $theirs['isOwn']])->toBe([true, false])
         ->and([($this->told)($this->user, 'prescription.note'), ($this->told)($this->caregiver, 'prescription.note')])->toBe([1, 0])
         ->and(MessageLog::query()->where('channel', 'sms')->where('circle', 'side_hidden_item')->pluck('user_id')->all())->toBe([$this->user->id]);
 });

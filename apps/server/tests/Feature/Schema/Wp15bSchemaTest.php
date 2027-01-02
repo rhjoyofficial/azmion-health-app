@@ -11,6 +11,7 @@ use App\Modules\Foundation\Models\Role;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseHardening;
 use Tests\Support\IndexPlan;
 
 /*
@@ -616,11 +617,13 @@ describe('there and back', function (): void {
 
     it('goes up, down and up again to the same schema', function () use ($of): void {
         $before = wp15bWorld();
+        DatabaseHardening::off();
         $of(1)->down();
         $of(0)->down();
         expect(DB::scalar("SELECT to_regclass('contact_messages')"))->toBeNull();
         $of(0)->up();
         $of(1)->up();
+        DatabaseHardening::on();
 
         expect(wp15bWorld())->toBe($before);
     });

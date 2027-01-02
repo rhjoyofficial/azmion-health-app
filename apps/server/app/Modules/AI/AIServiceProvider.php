@@ -8,6 +8,7 @@ use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\HomePart;
 use App\Modules\Accounts\Events\AiListeningChanged;
 use App\Modules\AI\Actions\Brief\ShowBrief;
 use App\Modules\AI\Contracts\AidsOfCase;
@@ -22,6 +23,8 @@ use App\Modules\AI\RuleData\HelperTopicEntries;
 use App\Modules\AI\RuleData\MedicineExplanationEntries;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\AI\Settings\VendorModeIsTheCeiling;
+use App\Modules\AI\Support\HearsCalls;
+use App\Modules\AI\Support\Helper\HelperHome;
 use App\Modules\AI\Support\LinkOfCase;
 use App\Modules\AI\Work\BriefWork;
 use App\Modules\AI\Work\ConsultDraftWork;
@@ -36,6 +39,7 @@ use App\Modules\Booking\Events\BookingConfirmed;
 use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Events\VisitWordsChanged;
 use App\Modules\Booking\Events\VisitWordsPurged;
+use App\Modules\Calls\Contracts\AiInCall;
 use App\Modules\Calls\Events\ConsentTakenBack;
 use App\Modules\Calls\Events\RecordingFinished;
 use App\Modules\Calls\Events\RecordingPieceSealed;
@@ -50,8 +54,11 @@ final class AIServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(HelperHome::class, HomePart::TAG);
         $this->app->tag([AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class], SettingsService::CROSS_CHECKS);
         $this->app->bind(VisitBrief::class, ShowBrief::class);
+        $this->app->bind(AiInCall::class, HearsCalls::class);
         $this->app->bind(AidsOfCase::class, LinkOfCase::class);
         $this->app->tag([AiDraftsSection::class, ChatsSection::class], PersonDataRegistry::SECTIONS);
         $this->app->tag([HelperUses::class], UsesHealthRecord::TAG);

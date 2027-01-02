@@ -113,6 +113,27 @@ describe('before the call', () => {
         ).toBe(true);
     });
 
+    it('says why the camera is off for whoever saves data, and how to switch it on', () => {
+        const { unmount } = show();
+        expect(screen.queryByText(w('en', 'call.devices.low_data'))).toBeNull();
+        unmount();
+
+        show({}, { media: { ...patientPage.media, startsWithPicture: false } });
+        expect(
+            screen.getByText(w('en', 'call.devices.low_data')),
+        ).toBeVisible();
+        expect(
+            screen.getByRole('button', {
+                name: w('en', 'call.control.picture_on'),
+            }),
+        ).toBeEnabled();
+        expect(
+            screen.getByRole('button', {
+                name: w('en', 'call.devices.check_sound'),
+            }),
+        ).toBeEnabled();
+    });
+
     it('asks for no place by itself', async () => {
         show();
         await waitFor(() =>

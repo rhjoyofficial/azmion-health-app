@@ -3446,6 +3446,15 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days the minute checks of our services are kept.',
     ],
+    // plan-WP-26 part 26g.
+    [
+        'key' => 'monitoring.repeat_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 15, 'max' => 240, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes until the admins are told again that a service has stopped, as long as nobody has said that they have seen it.',
+    ],
     [
         'key' => 'retention.backups.days', 'spec_row' => null, 'type' => 'int',
         'default' => 35,

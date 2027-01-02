@@ -20,7 +20,7 @@ import { FactsCard } from './facts-card';
 import { Findings } from './findings';
 import { LineEditor } from './line-editor';
 import { MedicinePicker } from './medicine-picker';
-import { readWhole } from './new-line';
+import { VISIT_DAYS, isWithin, readWhole } from './new-line';
 import { SaveBar } from './save-bar';
 import { SignCard } from './sign-card';
 import { emptyCheck, useRxDraft } from './use-rx-draft';
@@ -546,6 +546,9 @@ function AdviceFields({ draft: { input, change } }: { draft: RxDraftHook }) {
         input.followUpAfterDays === null ? '' : String(input.followUpAfterDays),
     );
     const isNumber = visit.trim() === '' || readWhole(visit) !== null;
+    const isInside =
+        input.followUpAfterDays === null ||
+        isWithin(input.followUpAfterDays, VISIT_DAYS);
     // A template may have brought another number.
     const shown =
         readWhole(visit) === input.followUpAfterDays
@@ -578,7 +581,14 @@ function AdviceFields({ draft: { input, change } }: { draft: RxDraftHook }) {
                 label={t('rx_page.follow_up.after')}
                 hint={t('rx_page.follow_up.hint')}
                 error={
-                    isNumber ? undefined : t('rx_page.need.amount_unreadable')
+                    !isNumber
+                        ? t('rx_page.need.amount_unreadable')
+                        : isInside
+                          ? undefined
+                          : t('rx_page.need.between', {
+                                min: VISIT_DAYS[0],
+                                max: VISIT_DAYS[1],
+                            })
                 }
                 optional
             >

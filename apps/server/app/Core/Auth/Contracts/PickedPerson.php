@@ -23,6 +23,9 @@ interface PickedPerson
      */
     public function for(Request $request): ?array;
 
+    /** Whose page it is: the picked person, else the own one. Null for a login without a person of its own. */
+    public function currentId(Request $request, User $viewer): ?string;
+
     /**
      * The `HomePicker` of types/auth-pages.d.ts: the viewer, the dependants they manage and the people they care for.
      *

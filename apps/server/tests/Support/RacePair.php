@@ -70,6 +70,8 @@ final class RacePair
         foreach ($tables as $table) {
             $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$this->marker]);
         }
+        // The id of an order is made of its login and its page, so it can sort before the marker; the login is always new.
+        $pdo->prepare('DELETE FROM service_orders WHERE ordered_by >= ?::uuid')->execute([$this->marker]);
         // The grants have no id of their own, and with the foreign keys asleep nothing takes them along.
         $pdo->prepare('DELETE FROM role_permissions WHERE role_id >= ?::uuid OR permission_id >= ?::uuid')->execute([$this->marker, $this->marker]);
         // They have no id either, and nothing else is committed there: a key left behind is counted by a test of the notices.

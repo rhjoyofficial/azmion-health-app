@@ -9,7 +9,7 @@ import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import ConsoleBookings from './index';
-import { baby, doctorDay, visit } from './samples';
+import { baby, doctorDay, helped, passed, visit } from './samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const get = vi.mocked(router.get);
@@ -54,6 +54,20 @@ describe('the day of a doctor', () => {
         expect(screen.getByText('Under one year')).toBeInTheDocument();
         expect(screen.getByText('Patient without a name')).toBeInTheDocument();
         expect(screen.getByText('Has sent nothing yet')).toBeInTheDocument();
+    });
+
+    it('says that a patient has not agreed yet, and when the doctor may ask aloud', () => {
+        const { rerender } = renderKit(
+            <ConsoleBookings {...doctorDay([passed])} />,
+        );
+        const aloud = w('en', 'booking_office.own.waits_ask');
+        expect(
+            screen.getByText(w('en', 'booking_office.own.waits_body')),
+        ).toBeVisible();
+        expect(screen.queryByText(aloud)).toBeNull();
+
+        rerender(<ConsoleBookings {...doctorDay([helped])} />);
+        expect(screen.getByText(aloud)).toBeVisible();
     });
 
     it('says why a doctor who is not approved now sees nobody, and offers no day', () => {

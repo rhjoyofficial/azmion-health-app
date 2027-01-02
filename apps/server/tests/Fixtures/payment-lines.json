@@ -1,0 +1,22 @@
+{
+    "about": "The lines of a payment as the server sends them to admin/money/payment, for each way to pay. PaymentShapesTest.php makes the payments and holds the answer against this file; payment-shapes.test.tsx shows the page with exactly these lines.",
+    "bank": [{ "kind": "doctor_service", "taka": 500 }],
+    "wallet_and_bank": [
+        { "kind": "doctor_service", "taka": 500 },
+        { "kind": "wallet", "taka": -300 }
+    ],
+    "coupon": [
+        { "kind": "doctor_service", "taka": 500 },
+        { "kind": "coupon_discount", "taka": -50 }
+    ],
+    "open_amount": [
+        { "kind": "doctor_service", "taka": 500 },
+        { "kind": "due", "taka": 100 }
+    ],
+    "all_of_it": [
+        { "kind": "doctor_service", "taka": 500 },
+        { "kind": "coupon_discount", "taka": -50 },
+        { "kind": "due", "taka": 100 },
+        { "kind": "wallet", "taka": -300 }
+    ]
+}

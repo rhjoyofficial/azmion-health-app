@@ -130,7 +130,7 @@ final class MyBookingPages
             'formClosed' => $this->parts->formClosed($viewer, $booking->person_id),
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
             'bookAgainUrl' => $isOver ? self::again($booking) : null,
-            'callUrl' => $this->call->forPatient($booking->id, $booking->person_id),
+            ...$this->parts->callWay($viewer, $booking),
             'recordingUrl' => $this->call->recordingForPatient($viewer, $booking->id, $booking->person_id),
             'reviewUrl' => $this->review->forPatient($viewer, $booking->id),
         ];
@@ -173,7 +173,7 @@ final class MyBookingPages
         return $booking->status !== BookingStatus::InCall->value && $endsAt !== null && $this->clock->now()->greaterThanOrEqualTo(CarbonImmutable::parse($endsAt));
     }
 
-    private static function listUrl(string $personId): string
+    public static function listUrl(string $personId): string
     {
         return "/app/people/{$personId}/bookings";
     }

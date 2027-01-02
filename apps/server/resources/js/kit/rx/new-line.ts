@@ -97,6 +97,37 @@ export function readWhole(text: string): number | null {
     return /^\d{1,3}$/.test(plain) ? Number(plain) : null;
 }
 
+/** The smallest and the biggest number the server takes (DraftInput::lineRules()). */
+export const LIMITS: Partial<Record<keyof RxLine, [number, number]>> = {
+    everyHours: [1, 72],
+    stepDays: [2, 90],
+    monthDay: [1, 28],
+    foodMinutes: [1, 240],
+    days: [1, 365],
+};
+
+/** "Come again in ... days", and the age of somebody without a birth date. */
+export const VISIT_DAYS: [number, number] = [1, 365];
+export const AGE_YEARS: [number, number] = [0, 120];
+
+export const isWithin = (value: number, [min, max]: [number, number]) =>
+    value >= min && value <= max;
+
+/** The fields that go with this line and hold a number that is too small or too big. */
+export function outsideIn(line: RxLine): Set<keyof RxLine> {
+    const sent = cleaned(line);
+
+    return new Set(
+        (Object.keys(LIMITS) as (keyof RxLine)[]).filter((field) => {
+            const value = sent[field];
+
+            return (
+                typeof value === 'number' && !isWithin(value, LIMITS[field]!)
+            );
+        }),
+    );
+}
+
 /** Only the fields of its kind go with a line: a weekly one keeps no hours of an earlier choice. */
 export function cleaned(line: RxLine): RxLine {
     const { kind } = line;

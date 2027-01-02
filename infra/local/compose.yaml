@@ -226,6 +226,8 @@ services:
       - ./livekit:/var/infra/local/livekit:ro
       # Read by ScannerLimitsTest.
       - ./scanner:/var/infra/local/scanner:ro
+      # Read by SmallAccount (tests/Support): the account of a server, made by the same lines as there.
+      - ../server/postgres:/var/infra/server/postgres:ro
     ports:
       - "127.0.0.1:${APP_PORT:-58000}:8000"
     healthcheck:
@@ -269,6 +271,11 @@ services:
   scheduler:
     <<: *server
     command: ["php", "artisan", "schedule:work"]
+
+  # The watch over the services; on a server infra/server/app/start.sh starts it.
+  watch:
+    <<: *server
+    command: ["sh", "-c", "trap 'exit 0' TERM INT; while :; do sleep 60 & timeout -k 5 50 php artisan services:watch -q; wait; done"]
 
   # Makes the two versions of a health video (plan-WP-23 decisions 5 to 9). ffmpeg reads hostile files in C, so this container can
   # do nothing else: no network, no secret, a read-only system, limits on everything. It cuts one film, ends, and is started fresh.

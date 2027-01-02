@@ -1,21 +1,21 @@
 // Help in danger on the booking pages (BR-10, FR-NTF-07, FR-NTF-08): the thin line with 999 on top of
-// every page before a booking, the helplines and the hospitals. Everything here is a plain link the
+// every page before a booking (danger-line.tsx), the helplines and the hospitals. Everything here is a plain link the
 // phone itself opens, so a call works while our server or the line is down.
-import { Link } from '@inertiajs/react';
-import { Hospital, MapPin, Phone, Siren } from 'lucide-react';
+import { Hospital, MapPin, Phone } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { wrapButton } from '@/kit/accounts/account-page';
+import { wrapButton } from '@/kit/actions/wrap-button';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
-import { EMERGENCY_TEL, EmergencyButton } from '@/kit/feedback/emergency';
+import { EmergencyButton } from '@/kit/feedback/emergency';
 import { formatPhoneLocal } from '@/kit/forms/parse';
 import { applyDigits } from '@/kit/i18n/format';
 import { usePrefs } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
-import { cn } from '@/lib/utils';
 import type { HelpHospital, HelpLine } from '@/types/booking-pages';
+
+export { DangerLine } from './danger-line';
 
 const kinds = ['government', 'private', 'clinic'];
 
@@ -39,52 +39,6 @@ function mapOf(hospital: HelpHospital): string | null {
     return hospital.lat === null || hospital.lng === null
         ? null
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hospital.lat},${hospital.lng}`)}`;
-}
-
-/** 999 and the emergency page in one line, above everything else of a page. */
-export function DangerLine({
-    emergencyUrl,
-    className,
-}: {
-    emergencyUrl: string;
-    className?: string;
-}) {
-    const { t } = useI18n();
-    const id = useId();
-
-    return (
-        <section
-            aria-labelledby={id}
-            className={cn(
-                'flex flex-wrap items-center gap-2 rounded-md border-[1.5px] border-border-danger bg-surface-danger-subtle px-3 py-2',
-                className,
-            )}
-        >
-            <p
-                id={id}
-                className="flex min-w-0 grow items-center gap-2 text-body-strong text-text-danger"
-            >
-                <Icon icon={Siren} className="shrink-0" />
-                {t('booking_find.danger_line.title')}
-            </p>
-            <Button
-                asChild
-                variant="danger"
-                className={cn(wrapButton, 'grow sm:grow-0')}
-            >
-                <a href={EMERGENCY_TEL}>{t('booking_find.danger_line.call')}</a>
-            </Button>
-            <Button
-                asChild
-                variant="secondary"
-                className={cn(wrapButton, 'grow sm:grow-0')}
-            >
-                <Link href={emergencyUrl}>
-                    {t('booking_find.danger_line.help')}
-                </Link>
-            </Button>
-        </section>
-    );
 }
 
 /** 999, and the helplines where the page has them, for a window that covers the page: `sessionWindow` of AuthWorkArea. */

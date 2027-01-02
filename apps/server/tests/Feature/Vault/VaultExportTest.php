@@ -193,7 +193,7 @@ it('holds every value with its unit, range and source, and says which one was da
     // The day is the day in Bangladesh.
     expect($copy['summary.html'])
         ->toContain('<dt>Value</dt><dd>Potassium · 7.1 mmol/L · 2027-01-12 · measured at home · dangerous value</dd>')
-        ->toContain('<dt>Value</dt><dd>Potassium · 4.2 mmol/L · 2027-01-10 · from a report</dd>')
+        ->toContain('<dt>Value</dt><dd>Potassium · 4.2 mmol/L · 2027-01-10 · from a report · normal range · 3.5 - 5.1</dd>')
         ->toContain('<dt>Value</dt><dd>Dengue NS1 · negative · 2027-01-09 · from a lab</dd>')
         ->not->toContain('Value of somebody else')->not->toContain('The doctor wrote this');
     [$first, $second, $third] = vexResources($copy, 'Observation');

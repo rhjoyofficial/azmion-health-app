@@ -46,7 +46,7 @@ final class CallAboutBooking implements CallsInstead
             return;
         }
         $now = $this->clock->now();
-        $due = $this->hours->nextStart();
+        $due = $this->hours->nextStart($now);
         $start = self::at($booking->scheduled_start);
         $this->tasks->for(TaskKind::Undelivered, new MessageAbout('booking', $booking->id), $booking->person_id,
             $start !== null && $start->lt($due) ? $now : $due, bookingId: $booking->id, again: true);

@@ -27,6 +27,7 @@ import type {
 } from '@/kit/booking/intake-section';
 import { LeaveGuard, useLeaveGuard } from '@/kit/booking/leave-guard';
 import { useLeaveWords } from '@/kit/booking/leave-words';
+import { LineRules } from '@/kit/booking/line-rules';
 import { LostLine } from '@/kit/booking/lost-line';
 import { usePayDesk } from '@/kit/booking/pay-desk';
 import type { PayDesk, PayStep } from '@/kit/booking/pay-desk';
@@ -355,6 +356,10 @@ function EmergencyLine({ url }: { url: string }) {
 function Rules({ rules }: { rules: CancelRules }) {
     const { t, digits, grouping } = useI18n();
     const hours = { full: rules.fullRefundHours, last: rules.lastHours };
+
+    if (rules.line !== null) {
+        return <LineRules rules={rules.line} />;
+    }
 
     return (
         <div className="flex flex-col gap-2">
