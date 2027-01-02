@@ -64,4 +64,4 @@ Do not let it ask `/api/v1/health`: that needs the secret `HEALTH_TOKEN`, and a 
 
 ## Tried
 
-On GitHub in tests, 2 January 2027: two reds, the repeat, the end, each way of telling without worker, cache and database, and `/up` and `/bn` while the app is shut. **Not tried:** the container `watch` on a server, a real SMS or mail (no company is chosen yet, so **today nothing but the notice in the app arrives**), and a watcher outside.
+On GitHub in tests, 2 January 2027: two reds, the repeat, the end, each way of telling without worker, cache and database, and `/up` and `/bn` while the app is shut. On a PC the same day, the command itself against our containers: 10 seconds for a look; with no database and with no Valkey it ended well both times. **Not tried:** the container `watch` on a server, a real SMS or mail (no company is chosen yet, so **today nothing but the notice in the app arrives**), and a watcher outside.

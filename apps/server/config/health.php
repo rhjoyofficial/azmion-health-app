@@ -92,7 +92,9 @@ return [
             'critical_alerts' => ['cache', 'scheduler'],
             'recordings' => ['cache', 'queue', 'scheduler', 'storage'],
             'film_cutter' => ['cache', 'queue', 'scheduler'],
-            'film_room' => ['storage'],
+            'film_room' => ['cache', 'storage'],
+            // These read a setting, and the settings are read through the cache.
+            ...array_fill_keys(['file_references', 'money_night', 'danger_words', 'late_complaints', 'retention'], ['cache']),
         ],
         // The app as the other containers reach it, by a name that stands in TRUSTED_HOSTS.
         'web' => [env('HEALTH_APP_URL', 'http://app:8000').'/up', env('HEALTH_APP_URL', 'http://app:8000').'/bn'],
