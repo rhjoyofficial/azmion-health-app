@@ -72,7 +72,7 @@ describe.each(looks)('PersonPicker open, %s, %s', (locale, theme) => {
 
         await expectNoAxeViolations(container);
         await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
-        expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
+        expect(await screen.findAllByRole('menuitemradio')).toHaveLength(3);
         await expectNoAxeViolations(await screen.findByRole('menu'));
 
         // The whole document while the menu is open. Only `region` is off: the menu is a portal at
@@ -99,7 +99,7 @@ describe('PersonPicker', () => {
             }),
         );
 
-        const rows = screen.getAllByRole('menuitemradio');
+        const rows = await screen.findAllByRole('menuitemradio');
 
         expect(rows[0]).toHaveTextContent('Rahima Begum (you)');
         expect(rows[1]).toHaveTextContent('Nusrat Jahan');
@@ -114,7 +114,7 @@ describe('PersonPicker', () => {
 
         await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
         await user.click(
-            screen.getByRole('menuitemradio', { name: /Farid Ahmed/ }),
+            await screen.findByRole('menuitemradio', { name: /Farid Ahmed/ }),
         );
 
         expect(post).toHaveBeenCalledTimes(1);
@@ -131,7 +131,7 @@ describe('PersonPicker', () => {
 
         await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
         await user.click(
-            screen.getByRole('menuitemradio', { name: /Rahima Begum/ }),
+            await screen.findByRole('menuitemradio', { name: /Rahima Begum/ }),
         );
 
         expect(post).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe('PersonPicker', () => {
 
         await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
         await user.click(
-            screen.getByRole('menuitem', { name: 'Add family member' }),
+            await screen.findByRole('menuitem', { name: 'Add family member' }),
         );
 
         expect(visit).toHaveBeenCalledWith('/app/family');

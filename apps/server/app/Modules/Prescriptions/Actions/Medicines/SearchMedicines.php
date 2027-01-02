@@ -44,7 +44,7 @@ final class SearchMedicines
                 'id' => $one->id, 'name' => mb_strtoupper($one->brand_name), 'contents' => self::contents($one), 'strength' => $one->strength, 'form' => $one->form,
                 'maker' => $one->manufacturer, 'never' => $one->ingredients->contains('never_remote', true), 'looksLike' => $this->alike($one),
             ])->all()),
-            'contents' => array_values(Ingredient::query()->where('name', 'ilike', $like)->orderByRaw('CASE WHEN name ILIKE ? THEN 0 ELSE 1 END', [$start])->orderBy('name')->limit(self::ROWS)
+            'contents' => array_values(Ingredient::query()->where('name', 'ilike', $like)->orderByRaw('CASE WHEN name ILIKE ? THEN 0 ELSE 1 END', [$start])->orderBy('name')->orderBy('id')->limit(self::ROWS)
                 ->get()->map(static fn (Ingredient $one): array => ['id' => $one->id, 'name' => $one->name, 'never' => $one->never_remote])->all()),
         ];
     }

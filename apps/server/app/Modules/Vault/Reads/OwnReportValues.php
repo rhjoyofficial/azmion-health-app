@@ -35,7 +35,7 @@ final readonly class OwnReportValues
     {
         $newest = $this->seen($reader, $personId)->selectRaw('DISTINCT ON (observations.code, observations.unit) observations.id')
             ->orderBy('observations.code')->orderBy('observations.unit')->orderByDesc('observations.observed_at')->orderByDesc('observations.id');
-        $rows = Observation::query()->whereIn('id', $newest)->orderByDesc('observed_at')->orderBy('code')->limit(self::KINDS)->get();
+        $rows = Observation::query()->whereIn('id', $newest)->orderByDesc('observed_at')->orderBy('code')->orderBy('id')->limit(self::KINDS)->get();
 
         return array_map(static fn (ShownValue $one): array => ['id' => $one->row->id, 'nameBn' => $one->name['bn'], 'nameEn' => $one->name['en'],
             'at' => $one->row->observed_at->toIso8601ZuluString()], $this->shown($reader, $personId, $rows));
