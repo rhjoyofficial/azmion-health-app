@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Modules\Education\Jobs\CollectFilmJob;
 use App\Modules\Education\Jobs\FetchFilmJob;
-use App\Modules\Foundation\Listeners\TellOfRefusedFile;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Tests\Architecture\Support\JobStartScan;
@@ -28,7 +27,6 @@ function jobsStartedElsewhere(): array
     return [
         FetchFilmJob::class => 'StartFilmRunsJob keeps the next job in a variable until the folder of the films is free again',
         CollectFilmJob::class => 'the same',
-        TellOfRefusedFile::class => 'a listener: FileScanned starts it (FactorsServiceProvider)',
     ];
 }
 
