@@ -88,7 +88,7 @@ describe.each(['bn', 'en'] as const)('on a small phone, %s', (locale) => {
                 name: w(locale, 'accounts.number_move.confirm'),
             }),
         );
-        const question = screen.getByRole('alertdialog');
+        const question = await screen.findByRole('alertdialog');
         const box = question.getBoundingClientRect();
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(360);
