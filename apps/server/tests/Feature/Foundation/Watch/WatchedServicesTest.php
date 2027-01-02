@@ -47,6 +47,13 @@ it('calls the website dead when a page does not come', function (Closure $answer
     'nobody there' => [fn () => fn () => throw new ConnectionException('cURL error 7'), '/up does not answer'],
 ]);
 
+it('calls the website dead when the web server in front of it is gone', function (): void {
+    config(['health.watch.front' => '127.0.0.1:1']);
+    Http::fake();
+
+    expect(fn () => app(WebCheck::class)->run())->toThrow(RuntimeException::class, '127.0.0.1:1');
+});
+
 it('calls the clock dead when it leaves no sign for three minutes, and the plan of jobs leaves one every minute', function (): void {
     $sign = storage_path('framework/testing/clock-'.bin2hex(random_bytes(4)));
     config(['health.watch.clock' => $sign]);

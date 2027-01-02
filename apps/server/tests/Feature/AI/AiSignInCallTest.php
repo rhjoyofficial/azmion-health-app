@@ -11,6 +11,7 @@ use Tests\Support\AiServiceFake;
 use Tests\Support\CallScene;
 use Tests\Support\ContentFixtures;
 use Tests\Support\FakeRecorder;
+use Tests\Support\MessageFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -63,5 +64,5 @@ it('never says it when the AI hears nothing', function (Closure $why): void {
         app()->forgetScopedInstances();
         app(SetAiListening::class)->handle(test()->scene->patient, test()->scene->person->id, false);
     }],
-    'real patients, and there is only the practice AI' => [fn () => AiServiceFake::setting('system.sample_mode', false)],
+    'real patients, and there is only the practice AI' => [fn () => MessageFixtures::setting('system.sample_mode', false)],
 ]);
