@@ -9,6 +9,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\MessageFixtures;
 
 /*
  * What the watch looks at, and what somebody outside can ask (plan-WP-26 part 26g).
@@ -33,6 +34,14 @@ it('only names services in its lists that exist', function (): void {
     $named = [...config()->array('health.watch.by_sms'), ...config()->array('health.watch.once_a_day'), ...array_keys(config()->array('health.watch.needs')), ...array_merge(...array_values(config()->array('health.watch.needs')))];
 
     expect(array_diff($named, $known))->toBe([])->and(config()->array('health.watch.by_sms'))->toBe(['calls', 'database', 'web']);
+});
+
+it('blames Valkey alone for everything that cannot be read without it', function (): void {
+    // Seen with a real look and no Valkey, 2 January 2027: each of them was red with "Connection refused".
+    $standAlone = ['database', 'database_log', 'cache', 'storage', 'mail', 'realtime', 'calls', 'web'];
+    $fall = array_keys(array_filter(config()->array('health.watch.needs'), fn (array $needs): bool => in_array('cache', $needs, true)));
+
+    expect($fall)->toEqualCanonicalizing(array_values(array_diff(app(Probes::class)->names(), $standAlone)));
 });
 
 it('calls the website dead when a page does not come', function (Closure $answers, ?string $fault): void {
@@ -70,8 +79,11 @@ it('calls the clock dead when it leaves no sign for three minutes, and the plan 
 });
 
 it('answers /up also while the app is shut, and /bn not: that is how somebody outside tells a release from a dead server', function (): void {
+    MessageFixtures::boot();
     config(['app.maintenance.driver' => 'array']);
     $this->get('/up')->assertOk();
+    // By the name of the container, as the watch asks.
+    $this->get('http://app:8000/bn')->assertOk();
     $this->artisan('down');
     try {
         $this->get('/up')->assertOk();
