@@ -54,18 +54,18 @@ final class PersonDataMap
         'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',
     ];
 
-    /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */
+    /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool, later?: string}>, actor_reference: list<string>, identifying_columns: list<string>}|null */
     private ?array $data = null;
 
     public function __construct(private readonly ?string $path = null) {}
 
-    /** @return array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}> */
+    /** @return array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool, later?: string}> */
     public function rows(): array
     {
         return $this->data()['rows'];
     }
 
-    /** @return array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}|null */
+    /** @return array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool, later?: string}|null */
     public function row(string $column): ?array
     {
         return $this->rows()[$column] ?? null;
@@ -236,11 +236,11 @@ final class PersonDataMap
         return ['rows' => count($this->rows()), 'implemented' => $implemented, 'left' => $left];
     }
 
-    /** @return array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>} */
+    /** @return array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool, later?: string}>, actor_reference: list<string>, identifying_columns: list<string>} */
     private function data(): array
     {
         if ($this->data === null) {
-            /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>} $data */
+            /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool, later?: string}>, actor_reference: list<string>, identifying_columns: list<string>} $data */
             $data = require $this->path ?? database_path('data/person-data-map.php');
             $this->data = $data;
         }

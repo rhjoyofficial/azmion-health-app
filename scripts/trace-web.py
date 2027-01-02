@@ -9,7 +9,8 @@ What it reads, all of it from files:
   the code        every path and every test of the map must exist, and a test must hold at least one case
 Signs that do not come from the map, so that a wrong line of it is found:
   tables whose model no code uses; a requirement such a model names may not be called "built"
-  settings that no code reads; rows of the personal data map that are not implemented
+  settings that no code reads; rows of the personal data map that are not implemented (a fault, unless they come
+  later and a test says that nothing writes there)
   pages that call themselves a placeholder; screens whose page names them; addresses of spec/05 for the phone apps that the contract does not have
 It proves that a test exists and holds cases, not that the test is a good one: that was read by a person (plan-WP-26, part 1).
 A requirement without a line, a line without a requirement, a dead path and a contradiction are faults: exit 1.
@@ -183,7 +184,17 @@ def settings_nobody_reads() -> list[str]:
 
 
 def personal_rows_open() -> list[str]:
-    return re.findall(r"^\s*'([a-z_.]+)' => \[.*'implemented' => false", text(SERVER / "database/data/person-data-map.php"), re.M)
+    """Rows of the map without an export and an eraser. One that says `later` is taken only when its table is guarded by the test that
+    fails as soon as code writes there; every other one is a fault."""
+    guarded = re.search(r"expect\(\$open\)->toBe\(\[(.*?)\]\)", text(SERVER / "tests/Architecture/OpenPersonRowsTest.php"))
+    tables = re.findall(r"'([a-z_]+)'", guarded.group(1)) if guarded else []
+    later = []
+    for row, rest in re.findall(r"^\s*'([a-z_.]+)' => \[.*'implemented' => false(.*)$", text(SERVER / "database/data/person-data-map.php"), re.M):
+        if "'later' => 'nothing writes here: " in rest and row.split(".")[0] in tables:
+            later.append(row)
+        else:
+            faults.append(f"the row {row} of the personal data map has no export and no eraser, and no test that nothing writes there")
+    return later
 
 
 def api_for_the_apps() -> tuple[int, list[tuple[str, int, int]]]:
@@ -283,7 +294,8 @@ def main(argv: list[str]) -> int:
         "- **Pages that are a placeholder:** " + (", ".join(f"`{name_of(p)}`" for p in page_files() if placeholder(p)) or "none") + ".",
         "- **Settings that nothing reads:** " + ", ".join(f"`{k}`" for k in settings_nobody_reads())
         + ". They stand on no page of the office.",
-        "- **Rows of the personal data map that are not implemented:** " + (", ".join(personal_rows_open()) or "none") + ".",
+        "- **Rows of the personal data map that come later:** " + (", ".join(personal_rows_open()) or "none")
+        + ". Nothing writes there; OpenPersonRowsTest fails as soon as something does.",
         f"- **Addresses for the phone apps:** the contract describes {described}. Of those spec/05 names for patients and doctors these "
         "are not there yet: " + "; ".join(f"{m} {n - h} of {n}" for m, h, n in modules) + ". A page of the web does not need them (WP-27).",
         "",

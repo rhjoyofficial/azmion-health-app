@@ -44,9 +44,9 @@ Web screens of spec/06: 147, with a page 142, without one 5: WB-12 Partner clini
 ## Signs found in the code itself
 
 - **Tables whose model nothing uses:** AiLivePrompt (FR-AID-03), BionicCustomer (FR-BNC-01), CustomerType (FR-BNC-06), CorporateAccount (no id), EntitlementUsage (no id), InsuranceClaim (FR-SVC-08), Package (FR-SVC-06), PackagePurchase (no id), Plan (FR-SVC-07), PlanMember (no id), PlanSubscription (no id).
-- **Pages that are a placeholder:** `pages/patient/home.tsx`.
+- **Pages that are a placeholder:** none.
 - **Settings that nothing reads:** `ai.adapter.ocr`, `ai.adapter.stt_live`, `ai.live_batch_ms`, `ai.prompt_min_gap_seconds`, `api.v1_sunset_days`, `consult.types`, `doctor.live_prompts`, `doctor.live_transcript`, `notifications.lock_screen_detail`, `payments.gateway_fee_on_refund`, `support.first_reply_hours`, `vault.ocr`. They stand on no page of the office.
-- **Rows of the personal data map that are not implemented:** package_purchases.person_id, plan_members.person_id, plan_subscriptions.holder_user_id, insurance_claims.person_id, entitlement_usages.person_id, bionic_links.user_id.
+- **Rows of the personal data map that come later:** package_purchases.person_id, plan_members.person_id, plan_subscriptions.holder_user_id, insurance_claims.person_id, entitlement_usages.person_id, bionic_links.user_id. Nothing writes there; OpenPersonRowsTest fails as soon as something does.
 - **Addresses for the phone apps:** the contract describes 209. Of those spec/05 names for patients and doctors these are not there yet: Foundation and security 2 of 6; Accounts, family and consent 3 of 48; Doctors and schedules 6 of 14; Find and book 1 of 17; Calls 18 of 18; Prescription 17 of 17; Health record vault 13 of 22; Payments (sandbox) 6 of 17; Notifications, trust and support 2 of 15; Doctor portal 21 of 26; Admin and settings 2 of 2; The two AIs 8 of 14; Services (sample partners) 14 of 17; Bionic perks (sample shop) 3 of 8. A page of the web does not need them (WP-27).
 
 ## Foundation

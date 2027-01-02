@@ -1,4 +1,4 @@
-// The home of a patient (PA-15, WP-26): help in danger first, then what is on now or next, a doctor now or later, what waits for the person,
+// The home of a patient (PA-15, WB-17, WP-26): help in danger first, then what is on now or next, a doctor now or later, what waits for the person,
 // and the ways on. The server says what this login may see of the person who is picked; a part with nothing to say is not here, and a part
 // that could not be read says so and takes nothing with it. No health word stands on this page: somebody else may look at the phone.
 import { Head, Link, router } from '@inertiajs/react';

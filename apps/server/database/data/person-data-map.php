@@ -8,7 +8,7 @@ declare(strict_types=1);
  * build when a foreign key to `persons` or `users`, a column of the Core README "No FK by design" list or a column of
  * `identifying_columns` has no row here.
  *
- * rows: 'table.column' => the five fields.
+ * rows: 'table.column' => the five fields, and `later` on a row that is not built.
  *   subject      'person' (the default kind: a patient or a dependant) or 'user' (a login with no person: doctor,
  *                staff, partner; handled by a UserDataSection of its own work package, decision 31).
  *   export       the key of the section that exports it, or 'none: <reason>'.
@@ -16,7 +16,10 @@ declare(strict_types=1);
  *                'keep_until_retention:<setting key>' (App\Core\DataRights\ErasureStrategy reads it).
  *   owner_wp     the work package that builds the section.
  *   implemented  true only when a registered section handles it; each later work package flips its own rows, and
- *                WP-26's trace check requires none left false.
+ *                WP-26's trace check requires none left false, unless the row has the sixth field:
+ *   later        'nothing writes here: <why>', only on a row that is not implemented. It counts only together with
+ *                tests/Architecture/OpenPersonRowsTest.php, which fails as soon as code writes into that table. Then
+ *                the section is built, the field goes and `implemented` becomes true.
  *
  * actor_reference: columns that only record who did something. Kept; the `users` row they point at becomes a
  * tombstone. They need no row, but a new one is still seen by the test (it must join this list or get a row).
@@ -217,12 +220,12 @@ return [
         // What was ordered says what somebody feared: the sums of the line stay, its words and the way to the price list go.
         'service_order_items.name_snapshot' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'anonymise:name_snapshot', 'owner_wp' => 'WP-22', 'implemented' => true],
         'service_order_events.order_id' => ['subject' => 'person', 'export' => 'none: the steps of the order; how it ended is exported', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => true],
-        'package_purchases.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'plan_members.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'plan_subscriptions.holder_user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'insurance_claims.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'entitlement_usages.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'bionic_links.user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'delete', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'package_purchases.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false, 'later' => 'nothing writes here: packages are sold in a later release'],
+        'plan_members.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false, 'later' => 'nothing writes here: plans are sold in a later release'],
+        'plan_subscriptions.holder_user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false, 'later' => 'nothing writes here: plans are sold in a later release'],
+        'insurance_claims.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false, 'later' => 'nothing writes here: claims are sent in a later release'],
+        'entitlement_usages.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false, 'later' => 'nothing writes here: packages and plans are sold in a later release'],
+        'bionic_links.user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'delete', 'owner_wp' => 'WP-22', 'implemented' => false, 'later' => 'nothing writes here: the link to an account of the shop is built in a later release'],
         'health_video_events.user_id' => ['subject' => 'user', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
         'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
         'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => true],
