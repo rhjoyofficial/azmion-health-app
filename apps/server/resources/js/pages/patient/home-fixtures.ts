@@ -126,6 +126,14 @@ export const fullHome: PatientHomePageProps = {
             url: '/app/people/p1/book?doctor=d1',
         },
         {
+            key: 'invitation',
+            count: 2,
+            taka: null,
+            at: null,
+            title: null,
+            url: '/app/invitations',
+        },
+        {
             key: 'notice',
             count: null,
             taka: null,

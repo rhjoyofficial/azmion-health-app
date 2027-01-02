@@ -20,6 +20,7 @@
    | the file store | `garage` |
    | the AI service | `ai`, and `horizon`, which asks it |
    | the watch | `watch` |
+   | the months ahead in the large tables | none. No restart helps: `dc run --rm owner php artisan core:partitions --months=24` makes them, and it harms nobody. Without its month nothing can be written into the audit log |
 
 3. One restart of that container: `dc restart <name>`. It comes back and stays? Write it down, done. It does not: call the developer. The database is not restarted twice: first read its log, then [restore.md](restore.md).
 4. The disk is full (`df -h`)? Then many are red at once. Make room first, restart after that.

@@ -41,6 +41,7 @@
     "home.waits.chat_fee": "আপনার প্রশ্ন এখনও ডাক্তারের কাছে যায়নি। বাকি টাকা: {taka}",
     "home.waits.referrals": "ডাক্তার আপনাকে আরেকজন ডাক্তার দেখাতে বলেছেন",
     "home.waits.follow_up": "{date}-এর মধ্যে আবার আসতে বলেছেন আপনার ডাক্তার",
+    "home.waits.invitation": "আপনার উত্তরের অপেক্ষায় আমন্ত্রণ: {count}টি",
     "home.waits.notice": "খবর: {title}",
     "home.waits.profile": "আপনার প্রোফাইল {count}% সম্পূর্ণ। বাকিটা পূরণ করুন।",
     "home.waits.unread": "এর কিছু অংশ এখন দেখানো যাচ্ছে না।",

@@ -122,7 +122,7 @@ describe('asking for the deletion of a dependant', () => {
         await user.selectOptions(screen.getByLabelText('For whom'), 'p2');
 
         expect(card()).toHaveTextContent(
-            'We delete or anonymise the profile and health data of Nusrat Jahan;',
+            'We delete or anonymise the profile of Nusrat Jahan and the health data you gave us.',
         );
         await user.click(
             within(card()).getByRole('button', {
@@ -135,7 +135,9 @@ describe('asking for the deletion of a dependant', () => {
         expect(dialog).toHaveTextContent(
             'Ask to delete the account and data of Nusrat Jahan?',
         );
-        expect(dialog).toHaveTextContent('health data of Nusrat Jahan;');
+        expect(dialog).toHaveTextContent(
+            'We delete or anonymise the profile of Nusrat Jahan',
+        );
         expect(dialog).not.toHaveTextContent('your profile');
     });
 });

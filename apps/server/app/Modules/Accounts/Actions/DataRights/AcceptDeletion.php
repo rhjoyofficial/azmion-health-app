@@ -71,7 +71,7 @@ final class AcceptDeletion
             $found->getAttribute('origin') === 'operations' ? [] : [$found->requested_by]);
 
         // Said after the commit: a cancelled request has to stay cancelled.
-        return $answer instanceof DeletionStop ? throw new DeletionRefused($answer) : $answer;
+        return $answer instanceof DeletionStop ? throw new DeletionRefused($answer, $found->person_id) : $answer;
     }
 
     private function accept(User $admin, Person $person, string $requestId, string $typed): DataRightsRequest|DeletionStop

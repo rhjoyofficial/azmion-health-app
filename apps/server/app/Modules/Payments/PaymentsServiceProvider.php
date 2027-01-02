@@ -31,6 +31,7 @@ use App\Modules\Payments\Contracts\FeeLookup;
 use App\Modules\Payments\Contracts\MoneyFigures;
 use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
+use App\Modules\Payments\DataRights\InvoicePapers;
 use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\DataRights\MoneyUnderWayBlocker;
 use App\Modules\Payments\DataRights\MoneyUses;
@@ -115,6 +116,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->tag([MoneyReport::class, RefundsReport::class, PayoutsReport::class, 'payments.report.doctors', 'payments.report.doctors_work'], Report::TAG);
 
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(InvoicePapers::class, PersonDataRegistry::PAPERS);
         $this->app->tag([MoneyUses::class], UsesHealthRecord::TAG);
         $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
         $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);

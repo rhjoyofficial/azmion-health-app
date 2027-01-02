@@ -358,6 +358,7 @@ describe('what waits', () => {
                 'Your doctor asked you to come again by 22/01/2027',
                 '/app/people/p1/book?doctor=d1',
             ],
+            ['Invitations waiting for your answer: 2', '/app/invitations'],
             ['News: আপনার নতুন প্রেসক্রিপশন এসেছে', '/app/notices'],
             ['Your profile is 60% complete. Fill in the rest.', '/app/account'],
         ]);

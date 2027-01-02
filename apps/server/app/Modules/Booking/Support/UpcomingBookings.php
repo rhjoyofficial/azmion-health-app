@@ -91,10 +91,22 @@ final class UpcomingBookings
      */
     public function hasAny(string $personId): bool
     {
+        return $this->live($personId)->exists();
+    }
+
+    /** When the first of them starts; null without one, or when none has a time. */
+    public function firstStart(string $personId): ?CarbonImmutable
+    {
+        return $this->live($personId)->whereNotNull('scheduled_start')->orderBy('scheduled_start')->orderBy('id')->first(['id', 'scheduled_start'])?->scheduled_start;
+    }
+
+    /** @return Builder<Booking> */
+    private function live(string $personId): Builder
+    {
         return Booking::query()->where('person_id', $personId)->whereIn('status', BookingStatus::AHEAD)
             ->where(fn (Builder $live) => $live->where('status', '<>', BookingStatus::Confirmed->value)
                 ->orWhereNull('scheduled_start')
-                ->orWhere('scheduled_start', '>', $this->clock->now()->subHours(self::UNCLOSED_HOURS)))->exists();
+                ->orWhere('scheduled_start', '>', $this->clock->now()->subHours(self::UNCLOSED_HOURS)));
     }
 
     /**

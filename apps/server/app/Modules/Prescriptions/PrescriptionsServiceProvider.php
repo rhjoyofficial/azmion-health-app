@@ -25,6 +25,7 @@ use App\Modules\Prescriptions\Console\PublishMedicines;
 use App\Modules\Prescriptions\Console\VerifySeals;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Contracts\LockNotes;
+use App\Modules\Prescriptions\DataRights\PrescriptionPapers;
 use App\Modules\Prescriptions\DataRights\PrescriptionRecord;
 use App\Modules\Prescriptions\DataRights\PrescriptionsSection;
 use App\Modules\Prescriptions\DataRights\PrescriptionUses;
@@ -75,6 +76,7 @@ final class PrescriptionsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->tag(PrescriptionsSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(PrescriptionPapers::class, PersonDataRegistry::PAPERS);
         $this->app->tag([PrescriptionUses::class], UsesHealthRecord::TAG);
         $this->app->tag([PrescriptionRecord::class], HealthRecordPart::TAG);
         $this->app->afterResolving(AskAgain::class, static function (AskAgain $ask, Application $app): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\DataRights;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
 
@@ -22,6 +23,8 @@ final class PersonDataRegistry
     public const string REMOVAL_CHECKS = 'core.data_rights.removal_checks';
 
     public const string WARNINGS = 'core.data_rights.warnings';
+
+    public const string PAPERS = 'core.data_rights.papers';
 
     public function __construct(private readonly Container $app) {}
 
@@ -77,6 +80,18 @@ final class PersonDataRegistry
         return $words;
     }
 
+    /** The day by which the office finds what the blocker with this word stops for; null when it has none, or stops no more. */
+    public function dayOfBlocker(string $word, string $personId): ?CarbonImmutable
+    {
+        foreach ($this->app->tagged(self::BLOCKERS) as $blocker) {
+            if ($blocker instanceof TellsItsDay && $blocker->blocks($personId) === $word) {
+                return $blocker->day($personId);
+            }
+        }
+
+        return null;
+    }
+
     /** @return list<string> what this login should know before it asks for the deletion of the person; nothing of it stops one */
     public function warningsFor(string $personId, string $loginId): array
     {
@@ -87,6 +102,20 @@ final class PersonDataRegistry
         }
 
         return array_values(array_filter($words));
+    }
+
+    /** @return list<literal-string> conditions on a row of `files`, one for each kind of paper a module keeps outside the vault */
+    public function papersOutsideVault(bool $onlyForTheCopy = false): array
+    {
+        $conditions = [];
+        foreach ($this->app->tagged(self::PAPERS) as $papers) {
+            /** @var PapersOutsideVault $papers */
+            if (! $onlyForTheCopy || $papers->goIntoTheCopy()) {
+                $conditions[] = $papers->condition();
+            }
+        }
+
+        return $conditions;
     }
 
     /** @return list<string> the live items that stop removing the dependant now */

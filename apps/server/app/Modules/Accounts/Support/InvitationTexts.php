@@ -10,6 +10,7 @@ use App\Core\Notify\BesideTheChange;
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
+use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Outbox;
 use App\Core\Notify\OutgoingSms;
 use App\Core\Notify\Pot;
@@ -66,7 +67,7 @@ final class InvitationTexts
         }
         DB::afterCommit(fn () => rescue(fn () => NoteInvitationTextedJob::dispatch($invitationId)));
         if (in_array($account?->status, ['active', 'closed'], true)) {
-            AccountNotices::sendAfterCommit($account, self::KEY);
+            AccountNotices::sendAfterCommit($account, self::KEY, link: new NotificationLink('account_invitation', $invitationId));
         }
     }
 

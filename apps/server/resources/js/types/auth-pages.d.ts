@@ -65,6 +65,8 @@ export type SignInPageProps = {
         chooseAccount: string | null;
         /** Patient surface only (R1); null on console and admin. */
         forgotPin: string | null;
+        /** The page for somebody whose old SIM is gone; null on console and admin. */
+        lostNumber?: string | null;
     };
 };
 
@@ -171,6 +173,8 @@ export type ForgotPinPageProps = {
         verifyCode: string;
         setPin: string;
         signIn: string;
+        /** The page for somebody whose old SIM is gone. */
+        lostNumber?: string | null;
     };
 };
 
@@ -229,6 +233,15 @@ export type TwoStepStatus = {
     recoveryCodesLeft: number | null;
 };
 
+/** The open request to move the own account to another number, which its owner can stop (WP-08 decision 37). */
+export type NumberMoveProps = {
+    newPhoneLast3: string;
+    /** UTC. */
+    askedAt: string;
+    /** POST: "This was not me". */
+    objectUrl: string;
+};
+
 /** WB-27 security tab / DC-30 / staff security page (component `<surface>/settings/security`). */
 export type SecurityPageProps = {
     surface: AuthSurface;
@@ -243,6 +256,8 @@ export type SecurityPageProps = {
     totpEnrolment: TotpEnrolmentProps | null;
     /** The open phone move (both codes step, decision 38); null or absent when none is open. */
     phoneChange?: PhoneChangeProps | null;
+    /** On the patient website only, while such a request is open; else null. */
+    numberMove?: NumberMoveProps | null;
     problem: AuthProblem | null;
     actions: {
         /** The two-step and the phone: null for an applicant, who has the own devices and the own PIN here (WP-11). */
@@ -422,7 +437,14 @@ export type HomeDoctor = {
 
 /** One line of what waits for the person. */
 export type HomeWait = {
-    key: 'dues' | 'chat_fee' | 'referrals' | 'follow_up' | 'notice' | 'profile';
+    key:
+        | 'dues'
+        | 'chat_fee'
+        | 'referrals'
+        | 'follow_up'
+        | 'invitation'
+        | 'notice'
+        | 'profile';
     count: number | null;
     taka: number | null;
     /** A day, or a moment in UTC. */
