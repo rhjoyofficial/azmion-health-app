@@ -342,6 +342,77 @@ it('hides a consult that the person hid from this caregiver', function (): void 
     expect($seen['coming'])->toHaveCount(1)->and(w26hHome($carer, $scene->person)['next'])->toBe(['isRead' => true, 'data' => null]);
 });
 
+it('has a way into the call for a caregiver only with the right to join calls, and never says that they can', function (): void {
+    $scene = CallScene::booked();
+    $joins = BookingFixtures::caregiver($scene->person, ['profile', 'bookings', 'consults']);
+    $books = BookingFixtures::caregiver($scene->person, ['profile', 'bookings']);
+    $row = fn (User $carer): array => w26hHome($carer, $scene->person)['next']['data']['coming'][0];
+    app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:30'));
+    $before = [$row($joins)['opensAt'], $row($books)['opensAt']];
+    app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:50'));
+
+    expect($before)->toBe(['2027-01-15T06:50:00Z', null])
+        ->and($row($joins))->toMatchArray(['state' => 'open', 'callUrl' => "/app/people/{$scene->person->id}/consults/{$scene->consultId}/call", 'callClosed' => null])
+        ->and($row($books))->toMatchArray(['state' => 'coming', 'callUrl' => null, 'callClosed' => __('booking_errors.call_not_yours')]);
+});
+
+it('has the same way into the call of "a doctor now"', function (): void {
+    $scene = CallScene::fromTheLine();
+    $books = BookingFixtures::caregiver($scene->person, ['profile', 'bookings']);
+
+    expect(w26hHome($scene->patient)['next']['data']['running'])->toMatchArray(['state' => 'assigned', 'callUrl' => "/app/people/{$scene->person->id}/consults/{$scene->consultId}/call", 'callClosed' => null])
+        ->and(w26hHome($books, $scene->person)['next']['data']['running'])->toMatchArray(['state' => 'assigned', 'callUrl' => null, 'callClosed' => __('booking_errors.call_not_yours')]);
+});
+
+it('writes the access log for a question that says it only asks again: what a browser sends decides nothing', function (): void {
+    [$user, $person] = w26hWorld();
+    $child = BookingFixtures::child($person);
+    PeopleFixtures::sync($person);
+    $doctor = CalendarFixtures::doctor();
+    $first = OfficeFixtures::confirmed($user, $child->id, $doctor, '2027-01-17 10:00');
+    $reads = fn (): array => DB::table('access_logs')->where('person_id', $child->id)->orderBy('id')->pluck('subject_id')->all();
+    $ask = fn () => w26hHome($user, $child, w26hAgain('next'));
+    DB::table('access_logs')->delete();
+
+    $ask();
+    expect($reads())->toBe([$first->id]);
+    $ask();
+    w26hHome($user, $child);
+    expect($reads())->toBe([$first->id]);
+
+    // A consult that is new on the page gets its own line, and the one that stood there gets none.
+    $second = OfficeFixtures::confirmed($user, $child->id, $doctor, '2027-01-18 10:00');
+    $ask();
+    expect($reads())->toBe([$first->id, $second->id]);
+
+    // A page that stands open for hours is read again.
+    app(Clock::class)->set(app(Clock::class)->now()->addMinutes(61));
+    $ask();
+    expect($reads())->toHaveCount(4);
+
+    // Another login is another reader, and so is the same one after signing in again.
+    $this->flushSession();
+    $ask();
+    expect($reads())->toHaveCount(6);
+});
+
+it('writes the access log for the paper of a next visit by the same rule', function (): void {
+    RxFixtures::bootWithRoles();
+    (new ConsentDocumentSeeder)->run();
+    [$user, $person] = BookingFixtures::signedUp();
+    $child = BookingFixtures::child($person);
+    PeopleFixtures::sync($person);
+    $paper = RxFixtures::signedFor($child->id, 'paracetamol');
+    Booking::query()->where('person_id', $child->id)->update(['status' => 'expired']);
+    FollowUpPlan::query()->updateOrCreate(['version_id' => $paper->current_version_id], ['due_on' => now()->setTimezone('Asia/Dhaka')->addDays(3)->toDateString(), 'mode' => 'video', 'status' => 'planned']);
+    $reads = fn (): int => DB::table('access_logs')->where('person_id', $child->id)->where('subject_id', $paper->id)->count();
+    $before = $reads();
+
+    expect(w26hKeys(w26hHome($user, $child, w26hAgain('waits'))))->toContain('follow_up')->and($reads())->toBe($before + 1);
+    w26hHome($user, $child, w26hAgain('waits'));
+    expect($reads())->toBe($before + 1);
+});
+
 it('still marks a child whose consent is due in the list of people', function (): void {
     [$user, $person] = w26hWorld();
     $child = BookingFixtures::child($person);
@@ -376,9 +447,14 @@ it('keeps the page when one part fails: that part says so and the others stand',
     Exceptions::fake();
     $this->app->bind(CallDoor::class, fn (): CallDoor => new class implements CallDoor
     {
-        public function forPatient(string $bookingId, string $personId): ?string
+        public function forPatient(User $viewer, string $bookingId, string $personId): ?string
         {
             throw new RuntimeException('no call today');
+        }
+
+        public function isOpen(string $bookingId): bool
+        {
+            return false;
         }
 
         public function forDoctor(string $bookingId): ?string

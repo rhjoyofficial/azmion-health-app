@@ -159,6 +159,23 @@ describe('what is on now or next', () => {
         }
     });
 
+    it('says to a helper who may not join why there is no way into the call', () => {
+        const closed = 'Your login may not join this call.';
+        renderKit(
+            <PatientHome
+                {...withNext({
+                    state: 'coming',
+                    callUrl: null,
+                    callClosed: closed,
+                })}
+            />,
+        );
+
+        expect(main().getByText(closed)).toBeInTheDocument();
+        expect(main().queryByText(/You can join the call/)).toBeNull();
+        expect(main().queryByRole('link', { name: /^Join/ })).toBeNull();
+    });
+
     it('names the day: today, tomorrow, or the date', () => {
         const view = renderKit(<PatientHome {...withNext({})} />);
         expect(main().getByText('Today, 1:00 pm')).toBeInTheDocument();

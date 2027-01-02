@@ -39,6 +39,7 @@ export const consult: HomeConsult = {
     needsForm: true,
     url: '/app/people/p1/bookings/b1',
     callUrl: '/app/people/p1/consults/c1/call',
+    callClosed: null,
 };
 
 export const fullHome: PatientHomePageProps = {
@@ -153,6 +154,7 @@ export const waitingHome: PatientHomePageProps = {
             waitMinutes: 12,
             url: '/app/people/p1/bookings/b9/queue',
             callUrl: null,
+            callClosed: null,
         },
         coming: [],
         hasMore: false,
