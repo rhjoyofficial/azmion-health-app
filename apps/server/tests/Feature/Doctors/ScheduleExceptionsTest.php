@@ -27,7 +27,7 @@ beforeEach(function (): void {
     $this->login = ScheduleFixtures::login($this->doctor);
     $this->actingAs($this->login);
     CalendarFixtures::block($this->doctor, 7, '09:00', '11:00');
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
 });
 
 /** @param array<string, mixed> $values */
@@ -61,7 +61,7 @@ it('saves a leave with patients inside: the free times go, the consults stand, a
 it('tells a leave over a consult that stood outside the hours already: now the doctor is away', function (): void {
     CalendarFixtures::book($booked = CalendarFixtures::slotAt($this->doctor, '2027-01-17 10:00'));
     DB::table('schedule_templates')->where('doctor_id', $this->doctor)->delete();
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
     Event::fake([DoctorScheduleClashFound::class]);
 
     wp11d_add($this->doctor, ExceptionKind::Leave, '2027-01-24 00:00', '2027-01-25 00:00', $this->login);

@@ -49,7 +49,7 @@ function wp11b_atWork(): array
     $doctor = ReviewFixtures::doctor();
     CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
     CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
-    app(ReconcileSlots::class)->handle($doctor->id);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
     CalendarFixtures::hold($held = CalendarFixtures::slotAt($doctor->id, '2027-01-18 20:00'));
 
     return [$doctor->refresh(), $held];
@@ -87,7 +87,7 @@ describe('suspend', function (): void {
         $open = CalendarFixtures::starts($doctor->id);
         $shift = CalendarFixtures::shift([$doctor->id], '2027-01-15 11:00', '2027-01-15 17:00');
         wp11b_seatOf($shift, $doctor)->transitionTo(DutyAvailability::Available, 'on duty', $doctor->user);
-        app(ReconcileSlots::class)->handle($doctor->id);
+        DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
         wp11b_status($doctor, 'suspend');
         wp11b_status($doctor, 'reinstate', 'complaint closed');
 

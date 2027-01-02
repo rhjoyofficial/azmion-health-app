@@ -93,7 +93,7 @@ describe('specialities', function (): void {
         CalendarFixtures::fee($old, 'video');
         CalendarFixtures::fee($new, 'video');
         CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
-        app(ReconcileSlots::class)->handle($doctor->id);
+        DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
 
         wp11b_specialities($doctor, [$old, $new], $new);
 
