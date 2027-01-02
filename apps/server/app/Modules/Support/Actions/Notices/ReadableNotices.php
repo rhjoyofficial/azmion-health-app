@@ -149,6 +149,8 @@ final class ReadableNotices
                 'order' => in_array($notice->data['id'] ?? null, $orders[$notice->data['type'] ?? ''] ?? [], true) ? true : null,
                 // It says that a doctor wants another doctor to look: only who may answer it.
                 'referral' => $notice->person_id !== null && $this->people->manages($reader, $notice->person_id) ? true : null,
+                // The page that says who looked is for the own login and the managers of the family (EmergencyNotices::ended).
+                'record' => $notice->person_id !== null && $this->people->manages($reader, $notice->person_id) ? true : null,
                 // A health worker helps: only who decides for the patient, and can end it.
                 'assist' => $notice->person_id !== null && $this->people->manages($reader, $notice->person_id) ? true : null,
                 // "How was your consult?", while they may still see whose consult it was.
