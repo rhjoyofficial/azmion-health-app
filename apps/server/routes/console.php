@@ -64,6 +64,7 @@ use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
 use App\Modules\Foundation\Jobs\StaffWithoutNumberJob;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use App\Modules\Foundation\Jobs\WatchBackupsJob;
+use App\Modules\Foundation\Jobs\WatchTheWatchJob;
 use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\CountLatePapersJob;
 use App\Modules\Payments\Jobs\DueRefundsJob;
@@ -130,6 +131,10 @@ Schedule::job(new ShipDeletionLogJob)->hourlyAt(5)->withoutOverlapping(30);
 // New files go to the second place every hour (decision 3): the database comes back to the last minutes, and its files with it. The
 // copies of the database and the restores start from outside the app (infra/local/backup/nightly.sh), where the key is.
 Schedule::job(new WatchBackupsJob)->everyTenMinutes()->withoutOverlapping(10);
+// Foundation (plan-WP-26 part 26g): the sign of this clock for the watch over the services, and a look at the watch itself. The watch is no
+// line here: it is a process of its own (infra/server/app/start.sh watch), because nothing in this file runs while Valkey is away.
+Schedule::call(static fn (): bool => touch(config()->string('health.watch.clock')))->name('services:clock')->everyMinute()->withoutOverlapping(2)->evenInMaintenanceMode();
+Schedule::job(new WatchTheWatchJob)->everyMinute()->withoutOverlapping(2);
 Schedule::command('backup:files')->hourlyAt(20)->withoutOverlapping(720)->runInBackground();
 
 // Partitions (plan-WP-02): keep this month and the next three ready for every partitioned table.
