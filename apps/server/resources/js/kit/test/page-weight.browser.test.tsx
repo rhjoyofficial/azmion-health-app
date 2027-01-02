@@ -95,6 +95,17 @@ it('starts no more script on a signed-in page than before', async () => {
     }
 });
 
+// What places a window beside its button is 10 kB, and nobody needs it before a menu is opened: the menu of an account and the names
+// beside a folded menu come when the page stands (kit/navigation/later.ts). Until 2 Jan 2027 they were in the start: 248,595 for admin/home.
+it.each(Object.keys(SIGNED_IN_START))(
+    'starts %s without what only an open menu needs',
+    async (name) => {
+        const { start } = await kitCommands.pageWeight(name, 'bn', []);
+
+        expect(start.names).not.toContain('floating');
+    },
+);
+
 // The build puts the parts of the website into one file, "site", with everything they need and no group above has. One shared part
 // among them, and a signed-in page loads the whole file: 15.4 kB until 28 Dec 2026.
 it.each(['patient/home', 'console/home', 'admin/home'])(

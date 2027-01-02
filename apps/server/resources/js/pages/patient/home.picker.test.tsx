@@ -121,7 +121,7 @@ describe('patient home with the picker', () => {
 
         await user.click(screen.getByRole('button', { name: trigger }));
         await user.click(
-            screen.getByRole('menuitemradio', { name: /Nusrat Jahan/ }),
+            await screen.findByRole('menuitemradio', { name: /Nusrat Jahan/ }),
         );
 
         expect(post).toHaveBeenCalledTimes(1);
@@ -138,7 +138,7 @@ describe('patient home with the picker', () => {
 
         await user.click(screen.getByRole('button', { name: trigger }));
         await user.click(
-            screen.getByRole('menuitem', { name: 'Add family member' }),
+            await screen.findByRole('menuitem', { name: 'Add family member' }),
         );
 
         expect(visit).toHaveBeenCalledWith('/app/family');
@@ -155,7 +155,7 @@ describe('patient home with the picker', () => {
 
         await user.click(screen.getByRole('button', { name: trigger }));
 
-        expect(screen.getAllByRole('menuitemradio')).toHaveLength(2);
+        expect(await screen.findAllByRole('menuitemradio')).toHaveLength(2);
         expect(
             screen.queryByRole('menuitem', { name: 'Add family member' }),
         ).toBeNull();
