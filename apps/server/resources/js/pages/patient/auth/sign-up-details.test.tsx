@@ -89,7 +89,7 @@ describe('sign-up details', () => {
         expect(
             screen.getByRole('textbox', { name: /Invite code/ }),
         ).toHaveAccessibleDescription(
-            'Only if somebody gave you one. If the code is not known, your account is made without it. Whoever invited you may see later that a reward came, never your name or why.',
+            'Only if somebody gave you one. This is not the code of a family invitation. If the code is not known, your account is made without it. Whoever invited you may see later that a reward came, never your name or why.',
         );
         unmount();
 

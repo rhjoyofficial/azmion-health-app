@@ -81,13 +81,13 @@ it('names only columns that exist in the live schema', function (): void {
     expect(array_values(array_filter($named, fn (string $column): bool => ! pdmColumnExists($column))))->toBe([]);
 });
 
-it('gives every row exactly the five fields, each in its shape', function (): void {
+it('gives every row exactly the five fields, each in its shape, and `later` to one that is not built', function (): void {
     $settings = array_column(require database_path('data/settings-catalogue.php'), 'key');
     $problems = [];
     foreach (app(PersonDataMap::class)->rows() as $column => $row) {
         $fields = array_keys($row);
         sort($fields);
-        if ($fields !== ['erase', 'export', 'implemented', 'owner_wp', 'subject']) {
+        if ($fields !== ($row['implemented'] ? ['erase', 'export', 'implemented', 'owner_wp', 'subject'] : ['erase', 'export', 'implemented', 'later', 'owner_wp', 'subject'])) {
             $problems[] = "{$column}: fields";
         }
         if (! in_array($row['subject'], ['person', 'user'], true)) {

@@ -1,8 +1,9 @@
 // What somebody reads whose number is gone or about to go (findings 61 and 62 of the walk of WP-26), in a real browser at 360 px with
 // large text, in both languages: the way out on the sign-in and on Forgot PIN, and the request on the security page with its question.
-import { screen } from '@testing-library/react';
+import { router } from '@inertiajs/react';
+import { act, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
@@ -93,5 +94,30 @@ describe.each(['bn', 'en'] as const)('on a small phone, %s', (locale) => {
         expect(box.right).toBeLessThanOrEqual(360);
         expectFits(360);
         await expectNoAxeViolationsAll(question);
+
+        // The real focus of a real browser: the window goes, and the words that say what happened have it, in sight.
+        // oxlint-disable-next-line typescript/unbound-method
+        const post = vi.mocked(router.post);
+        post.mockClear();
+        await userEvent.click(
+            screen.getByRole('button', {
+                name: w(locale, 'accounts.number_move.ask_stop'),
+            }),
+        );
+        act(() => {
+            const callbacks = post.mock.calls[0]![2] as unknown as {
+                onError: (errors: Record<string, string>) => void;
+                onFinish: () => void;
+            };
+            callbacks.onError({ form: 'It is already finished.' });
+            callbacks.onFinish();
+        });
+        await expect.poll(() => screen.queryByRole('alertdialog')).toBeNull();
+        expect(document.activeElement?.textContent).toContain(
+            'It is already finished.',
+        );
+        const news = document.activeElement!.getBoundingClientRect();
+        expect(news.top).toBeGreaterThanOrEqual(0);
+        expect(news.bottom).toBeLessThanOrEqual(window.innerHeight);
     });
 });
