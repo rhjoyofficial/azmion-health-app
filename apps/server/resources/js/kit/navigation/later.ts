@@ -16,10 +16,64 @@ export type Later<T> = {
     subscribe: (listener: () => void) => () => void;
 };
 
+const DOWN = ['pointerdown', 'keydown'];
+const UP = ['pointerup', 'pointercancel', 'keyup', 'blur'];
+/** After letting go the click still has to come: a phone sends it a moment later. */
+const CLICK_COMES = 100;
+
+/** Follows whether a finger, a mouse button or a key is down. */
+function watchPress() {
+    let isDown = false;
+    let waiting: (() => void) | null = null;
+    let timer = 0;
+    const down = () => {
+        window.clearTimeout(timer);
+        isDown = true;
+    };
+    const up = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+            isDown = false;
+            const work = waiting;
+            waiting = null;
+            work?.();
+        }, CLICK_COMES);
+    };
+
+    return {
+        start: () => {
+            DOWN.forEach((type) => window.addEventListener(type, down, true));
+            UP.forEach((type) => window.addEventListener(type, up, true));
+        },
+        stop: () => {
+            window.clearTimeout(timer);
+            isDown = false;
+            DOWN.forEach((type) =>
+                window.removeEventListener(type, down, true),
+            );
+            UP.forEach((type) => window.removeEventListener(type, up, true));
+
+            const work = waiting;
+            waiting = null;
+            work?.();
+        },
+        /** At once, or when the press that is being made is over. */
+        after: (work: () => void) => {
+            if (isDown) {
+                waiting = work;
+            } else {
+                work();
+            }
+        },
+    };
+}
+
 export function later<T>(fetchPart: () => Promise<T>): Later<T> {
     let part: T | null = null;
     let isAsked = false;
     const listeners = new Set<() => void>();
+    // The stand-in is swapped for the part: between down and up that would lose the press.
+    const press = watchPress();
 
     return {
         now: () => part,
@@ -30,20 +84,31 @@ export function later<T>(fetchPart: () => Promise<T>): Later<T> {
 
             isAsked = true;
             fetchPart().then(
-                (fetched) => {
-                    part = fetched;
-                    listeners.forEach((listener) => listener());
-                },
+                (fetched) =>
+                    press.after(() => {
+                        part = fetched;
+                        press.stop();
+                        listeners.forEach((listener) => listener());
+                    }),
                 () => {
                     isAsked = false;
                 },
             );
         },
         subscribe: (listener) => {
+            if (listeners.size === 0 && part === null) {
+                press.start();
+            }
+
             listeners.add(listener);
 
             return () => {
                 listeners.delete(listener);
+
+                // Nobody shows the stand-in any more: a part that waited for the end of a press is taken now.
+                if (listeners.size === 0 && part === null) {
+                    press.stop();
+                }
             };
         },
     };
