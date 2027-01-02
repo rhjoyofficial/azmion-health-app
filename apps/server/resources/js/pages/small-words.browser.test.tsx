@@ -9,7 +9,7 @@ import { pageOf } from '@/kit/test/admin';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, tooSmall } from '@/kit/test/browser-shots';
-import { w } from '@/kit/test/lang-words';
+import { like, w } from '@/kit/test/lang-words';
 import PhoneMove from './admin/accounts/phone-move';
 import LegalHolds from './admin/legal-holds';
 import Batch from './admin/money/batch';
@@ -99,7 +99,8 @@ const pages: Record<string, { url: string; node: ReactElement; says: string }> =
             node: (
                 <Pay
                     {...payPage}
-                    isDueAlone={false}
+                    walletTaka={0}
+                    withWallet={null}
                     serverNow="2027-01-15T06:00:00.000Z"
                     payBy="2027-01-15T17:30:00Z"
                 />
@@ -140,7 +141,7 @@ describe.each(['bn', 'en'] as const)('at 360 with large text, %s', (locale) => {
         await userEvent.click(page.getByRole('button', { name }).first());
         await userEvent.type(
             page.getByRole('textbox', {
-                name: w(locale, 'accounts.admin.holds.id.person'),
+                name: like(locale, 'accounts.admin.holds.id.person'),
             }),
             '01711000222',
         );
