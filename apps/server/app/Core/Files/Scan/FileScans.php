@@ -90,7 +90,12 @@ final readonly class FileScans
         }
     }
 
-    /** What the scanner knows now, written down for the health page. Signatures that are too old are as good as none, and so is a scanner that passes files over. */
+    /**
+     * What the scanner knows now, written down for the health page. Signatures that are too old are as good as none, and so is a scanner that
+     * passes files over.
+     *
+     * @throws ScannerUnavailable
+     */
     private function signatures(): Signatures
     {
         $signatures = $this->scanner->signatures();
