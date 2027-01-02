@@ -45,7 +45,7 @@ final class SettingHistoryController
         return Inertia::render('admin/settings/history', [
             'definition' => $this->pages->historyDefinition($setting),
             'history' => ['data' => $rows, 'meta' => $page->meta, 'links' => $page->links],
-            'actions' => ['back' => SettingPages::showUrl($setting)],
+            'actions' => ['back' => SettingDefinitionPolicy::seesValue($held, $setting) ? SettingPages::showUrl($setting) : SettingPages::listUrl()],
         ]);
     }
 }
