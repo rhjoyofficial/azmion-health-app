@@ -347,6 +347,10 @@ describe('what waits', () => {
         ).toEqual([
             ['Still to pay: 1,550৳', '/app/people/p1/dues'],
             [
+                'Your question is not with a doctor yet. Still to pay: 200৳',
+                '/app/people/p1/doctor-chats/c1/pay',
+            ],
+            [
                 'Your doctor asks you to see another doctor',
                 '/app/people/p1/referrals',
             ],
