@@ -117,9 +117,11 @@ describe('an open number move', () => {
         ).toBeNull();
         expect(screen.getByText('The request was stopped')).toBeInTheDocument();
         // The button that had the focus is gone: what happened has it now, not the top of the page.
-        expect(document.activeElement).toHaveTextContent(
-            'The request was stopped',
-        );
+        expect(
+            screen
+                .getByText('The request was stopped')
+                .closest('[tabindex="-1"]'),
+        ).toHaveFocus();
     });
 
     it('says the words of a refusal, also when the request is gone from the page', async () => {
@@ -136,9 +138,11 @@ describe('an open number move', () => {
             'It is already finished.',
         );
         expect(screen.queryByText('The request was stopped')).toBeNull();
-        expect(document.activeElement).toHaveTextContent(
-            'It is already finished.',
-        );
+        expect(
+            screen
+                .getByText('It is already finished.')
+                .closest('[tabindex="-1"]'),
+        ).toHaveFocus();
     });
 
     it.each([null, undefined])('shows nothing without one (%s)', (none) => {

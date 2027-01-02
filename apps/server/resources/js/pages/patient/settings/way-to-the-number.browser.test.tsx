@@ -113,7 +113,9 @@ describe.each(['bn', 'en'] as const)('on a small phone, %s', (locale) => {
             callbacks.onFinish();
         });
         await expect.poll(() => screen.queryByRole('alertdialog')).toBeNull();
-        expect(document.activeElement?.textContent).toContain(
+        // Not the page itself: its text holds every word.
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement?.textContent).toBe(
             'It is already finished.',
         );
         const news = document.activeElement!.getBoundingClientRect();
