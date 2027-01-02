@@ -13,6 +13,7 @@ use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Reports\Number;
+use App\Core\Ui\HomePart;
 use App\Modules\Booking\Console\QueueCloseCommand;
 use App\Modules\Booking\Contracts\AlertDoor;
 use App\Modules\Booking\Contracts\CallDoor;
@@ -31,6 +32,7 @@ use App\Modules\Booking\Defaults\NoVisitBrief;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Events\OfferChanged;
 use App\Modules\Booking\Events\QueueMoved;
+use App\Modules\Booking\Http\Support\BookingHome;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
 use App\Modules\Booking\Listeners\EndHelpWithConsult;
 use App\Modules\Booking\Listeners\LookAtTheLine;
@@ -78,6 +80,8 @@ final class BookingServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(BookingHome::class, HomePart::TAG);
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag([BookingsComing::class, NoShows::class, BookingsCancelled::class, AlertCallsNotHeld::class], Number::TAG);
 

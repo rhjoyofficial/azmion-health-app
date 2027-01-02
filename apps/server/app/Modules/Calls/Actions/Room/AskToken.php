@@ -28,6 +28,7 @@ use App\Modules\Calls\Support\MayEnter;
 use App\Modules\Calls\Support\OwnDoctor;
 use App\Modules\Calls\Support\PracticeLock;
 use App\Modules\Calls\Support\RightsNow;
+use App\Modules\Calls\Support\RoomOpens;
 use App\Modules\Calls\Support\Sides;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,7 @@ final class AskToken
         private readonly CallServer $server,
         private readonly CallToken $tokens,
         private readonly SettingsService $settings,
+        private readonly RoomOpens $opens,
         private readonly AuditContext $context,
         private readonly Clock $clock,
     ) {}
@@ -122,7 +124,7 @@ final class AskToken
     {
         $this->assertOpen($consult);
         // "A doctor now" without a doctor yet: there is nobody to wait for in a room.
-        $opens = $facts->from?->subMinutes($facts->isInstant ? 0 : $this->settings->int('calls.open_before_minutes'));
+        $opens = $facts->from === null ? null : $this->opens->at($facts->from, $facts->isInstant);
         if ($opens === null) {
             throw new CallProblem('no_doctor_yet');
         }

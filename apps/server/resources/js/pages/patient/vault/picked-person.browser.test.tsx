@@ -21,6 +21,7 @@ import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import ErrorScreen from '@/pages/error';
 import type { VaultItemRow } from '@/types/vault-pages';
 import PatientHome from '../home';
+import { emptyHome } from '../home-fixtures';
 import VaultAdd from './add';
 import VaultIndex from './index';
 import VaultItem from './item';
@@ -85,7 +86,9 @@ const shared = () => ({
 });
 
 const home = () => ({
-    comingIn: 'More comes soon.',
+    ...emptyHome,
+    // The way to the records that this test opens is the one of the menu.
+    ways: { isRead: true, data: null },
     picker: {
         people: Object.entries(names).map(([id, name]) => ({
             personId: id,
@@ -302,6 +305,7 @@ configure({ asyncUtilTimeout: 20_000 });
 
 beforeAll(async () => {
     await preloadMessages('en', 'patient');
+    await preloadMessages('en', 'patient_home');
     await startApp();
 });
 

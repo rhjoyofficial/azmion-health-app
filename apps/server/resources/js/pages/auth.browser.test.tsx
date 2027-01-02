@@ -31,6 +31,7 @@ import PatientSignIn from '@/pages/patient/auth/sign-in';
 import SignUpConsent from '@/pages/patient/auth/sign-up-consent';
 import SignUpDetails from '@/pages/patient/auth/sign-up-details';
 import PatientHome from '@/pages/patient/home';
+import { emptyHome } from '@/pages/patient/home-fixtures';
 import PatientSecurity from '@/pages/patient/settings/security';
 import Freeze from '@/pages/website/freeze';
 import type {
@@ -83,7 +84,6 @@ const words = {
             { id: 'u1', districtId: 'd1', name: 'Amtali' },
             { id: 'u2', districtId: 'd2', name: 'Savar' },
         ],
-        comingIn: 'Your appointments and records come in a later release.',
     },
     bn: {
         patientName: 'রহিমা বেগম',
@@ -111,7 +111,6 @@ const words = {
             { id: 'u1', districtId: 'd1', name: 'আমতলী' },
             { id: 'u2', districtId: 'd2', name: 'সাভার' },
         ],
-        comingIn: 'আপনার অ্যাপয়েন্টমেন্ট ও রেকর্ড পরের রিলিজে আসবে।',
     },
 } as const;
 
@@ -610,7 +609,7 @@ const shots: Shot[] = [
         locales: ['bn'],
         url: '/app',
         shared: (locale) => signedIn('patient_web', locale),
-        render: (locale) => <PatientHome comingIn={words[locale].comingIn} />,
+        render: () => <PatientHome {...emptyHome} />,
     },
     // DC-01 doctor sign in and the second step
     {
