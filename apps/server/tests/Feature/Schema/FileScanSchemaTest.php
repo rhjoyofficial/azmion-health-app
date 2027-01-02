@@ -113,3 +113,9 @@ it('sorts the rows of before: what came from outside waits, what we made does no
         expect(DB::table('files')->find($ids[$what])->scan_state)->toBe($state, $what);
     }
 });
+
+it('looks for its tables in a fixed place, whatever the session says', function (): void {
+    $places = DB::table('pg_proc')->where('proname', 'files_scan_moves')->value('proconfig');
+
+    expect($places)->toBe('{"search_path=pg_catalog, public, pg_temp"}');
+});
