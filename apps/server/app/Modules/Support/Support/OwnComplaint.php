@@ -49,6 +49,19 @@ final class OwnComplaint
         return $complaint->person_id === null || $this->people->isSide($reader, $complaint->person_id);
     }
 
+    /**
+     * Of the notices: to which of these complaints this reader may still read our answer.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function answeredTo(User $reader, array $ids): array
+    {
+        $complaints = $ids === [] ? [] : self::of($reader)->whereKey($ids)->get(['id', 'person_id'])->all();
+
+        return array_values(array_map(static fn (Complaint $one): string => $one->id, array_filter($complaints, fn (Complaint $one): bool => $this->readsAnswers($reader, $one))));
+    }
+
     /** Only whoever wrote the words reads them again. */
     public static function wrote(User $reader, Complaint $complaint): bool
     {
