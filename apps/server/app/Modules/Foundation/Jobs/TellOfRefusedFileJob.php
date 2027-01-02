@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Jobs;
 
 use App\Core\Files\Models\StoredFile;
+use App\Core\Files\Scan\ScanState;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\TemplateNotFound;
 use App\Core\Queues\QueueName;
@@ -24,10 +25,6 @@ final class TellOfRefusedFileJob implements ShouldQueue
 {
     use Queueable;
 
-    public const string SENDER = 'files.';
-
-    public const string ADMINS = 'security.file_';
-
     public int $tries = 3;
 
     /** @var list<int> */
@@ -44,14 +41,17 @@ final class TellOfRefusedFileJob implements ShouldQueue
         if (! $file->scan_state->isStopped()) {
             return;
         }
+        [$toSender, $toAdmins] = $file->scan_state === ScanState::Refused
+            ? ['files.refused', 'security.file_refused']
+            : ['files.unchecked', 'security.file_unchecked'];
         $sender = $file->uploaded_by;
         $user = $sender === null ? null : User::query()->where('status', '<>', 'erased')->find($sender);
         if ($user !== null) {
-            self::tell($notifier, $user, self::SENDER.$file->scan_state->value, $file->id);
+            self::tell($notifier, $user, $toSender, $file->id);
         }
         $day = DhakaTime::date($clock->now());
         foreach (SecurityNotices::activeAdmins() as $admin) {
-            self::tell($notifier, $admin, self::ADMINS.$file->scan_state->value, ($sender ?? 'nobody').":{$day}");
+            self::tell($notifier, $admin, $toAdmins, ($sender ?? 'nobody').":{$day}");
         }
     }
 

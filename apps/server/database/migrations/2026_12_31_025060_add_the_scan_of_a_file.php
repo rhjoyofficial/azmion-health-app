@@ -44,7 +44,7 @@ return new class extends Migration
             CREATE INDEX files_scan_refused_index ON files (scanned_at, id) WHERE scan_state IN ('refused','unchecked') AND deleted_at IS NULL;
 
             -- Refused and unchecked are for good, and nothing from outside becomes ours, or the other way round.
-            CREATE OR REPLACE FUNCTION files_scan_moves() RETURNS trigger LANGUAGE plpgsql AS $fn$
+            CREATE OR REPLACE FUNCTION files_scan_moves() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $fn$
             BEGIN
                 IF OLD.scan_state IN ('not_needed', 'refused', 'unchecked') OR NEW.scan_state = 'not_needed' THEN
                     RAISE EXCEPTION 'file %: the scan does not go from % to % (files_scan_moves)', OLD.id, OLD.scan_state, NEW.scan_state USING ERRCODE = 'check_violation';
