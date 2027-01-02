@@ -39,6 +39,12 @@ final class BdPhone
         return '+880'.$match[1];
     }
 
+    /** Does a free text hold a mobile number? With one space or dash between its digits at most, in Bangla or Latin digits. */
+    public static function isIn(string $words): bool
+    {
+        return preg_match('/(?<!\d)(?:\+?88[\s\x{00A0}\-]?)?0[\s\x{00A0}\-]?1[\s\x{00A0}\-]?[3-9](?:[\s\x{00A0}\-]?\d){8}(?!\d)/u', DigitStyle::Latin->apply($words)) === 1;
+    }
+
     /** `+8801712345678` -> `*******678`: the one display format, owned by the Core default display name. */
     public static function mask(string $e164): string
     {

@@ -87,6 +87,7 @@
     "recording_office.error.own_review": "এটি আপনার নিজের পক্ষের কল। অন্য একজন মেডিকেল লিড এটি দেখবেন।",
     "recording_office.error.second_person": "আপনি এই অনুরোধে সম্মতি দিয়েছেন। রেকর্ডিংটি অন্য কাউকে খুলতে হবে।",
     "recording_office.error.already_decided": "এই অনুরোধে সিদ্ধান্ত হয়ে গেছে। পাতাটি আবার খুলুন।",
+    "recording_office.error.incident_phone": "লেখা থেকে ফোন নম্বরটি বাদ দিন। যাঁরা বিষয়টি দেখেন, তাঁরা সবাই এই লেখা পড়েন।",
     "recording_office.error.incident_words": "কী হয়েছে লিখুন, ২০ থেকে ২,০০০ অক্ষর।",
     "recording_office.error.incident_erased": "এই রোগীর তথ্য মুছে ফেলা হয়েছে। তাঁর সম্পর্কে আর কিছু লেখা যাবে না।",
     "recording_office.error.incident_state": "এই ধাপ এখন আর মেলে না। ঘটনাটি আবার দেখুন।",
