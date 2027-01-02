@@ -30,6 +30,9 @@ final readonly class BackupBook
     /** Longer than any of them takes: whoever is still "running" then has died. */
     private const int DEAD_AFTER_HOURS = 12;
 
+    /** The copy of the files says at every file that it still moves (stillGoing). Longer than one file takes, shorter than the hour to its next turn. */
+    private const int FILES_STILL_MINUTES = 45;
+
     /** A good one of this age is asked for again, whatever the day of the week. Six and a half: the night does not start to the minute. */
     private const int WEEK_HOURS = 156;
 
@@ -47,12 +50,21 @@ final readonly class BackupBook
     public function begin(string $kind, string $target): BackupRun
     {
         $now = $this->clock->now();
-        BackupRun::query()->where('kind', $kind)->where('status', 'running')->where('started_at', '<', $now->subHours(self::DEAD_AFTER_HOURS))
+        $dead = $kind === self::FILES ? ['updated_at', $now->subMinutes(self::FILES_STILL_MINUTES)] : ['started_at', $now->subHours(self::DEAD_AFTER_HOURS)];
+        BackupRun::query()->where('kind', $kind)->where('status', 'running')->where($dead[0], '<', $dead[1])
             ->update(['status' => 'failed', 'finished_at' => $now, 'error' => 'never_finished', 'updated_at' => $now]);
         try {
-            return DB::transaction(static fn (): BackupRun => BackupRun::query()->create(['kind' => $kind, 'target' => $target, 'status' => 'running', 'started_at' => $now]));
+            return DB::transaction(static fn (): BackupRun => BackupRun::query()->create(['kind' => $kind, 'target' => $target, 'status' => 'running', 'started_at' => $now, 'updated_at' => $now]));
         } catch (UniqueConstraintViolationException) {
             throw new BackupRefused("a run of {$kind} is still going");
+        }
+    }
+
+    /** @throws BackupRefused it was taken for broken meanwhile, and another one may be at work */
+    public function stillGoing(string $id): void
+    {
+        if (BackupRun::query()->whereKey($id)->where('status', 'running')->update(['updated_at' => $this->clock->now()]) === 0) {
+            throw new BackupRefused('this run was taken for broken');
         }
     }
 

@@ -28,9 +28,21 @@ final class BackupFiles extends Command
 
             return self::FAILURE;
         }
+        $said = null;
+        $moves = function () use ($book, $clock, $run, &$said): void {
+            // Once a minute is enough, however many files there are.
+            if ($said === null || $said->lessThan($clock->now()->subMinute())) {
+                $book->stillGoing($run->id);
+                $said = $clock->now();
+            }
+        };
         try {
-            $done = $copy->add($since);
-            $counts = ['copied' => $done['copied'], 'removed' => $copy->removeDeleted($since, $now, $book->keepDays()), 'missing' => $done['missing']];
+            $done = $copy->add($since, $moves);
+            $counts = ['copied' => $done['copied'], 'removed' => $copy->removeDeleted($since, $now, $book->keepDays(), $moves), 'missing' => $done['missing']];
+        } catch (BackupRefused $taken) {
+            $this->components->error($taken->getMessage());
+
+            return self::FAILURE;
         } catch (Throwable $broken) {
             $book->fail($run->id, 'files_copy_broke');
 

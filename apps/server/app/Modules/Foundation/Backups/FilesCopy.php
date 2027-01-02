@@ -8,6 +8,7 @@ use App\Core\Files\Bucket;
 use App\Core\Files\BucketDisks;
 use App\Core\Files\Models\StoredFile;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Filesystem\Factory as Disks;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Throwable;
@@ -37,14 +38,16 @@ final readonly class FilesCopy
 
     /**
      * @param  CarbonImmutable|null  $since  when the last run began that copied all
+     * @param  (Closure(): void)|null  $moves  called before every file: the run is not dead
      * @return array{copied: int, missing: int}
      */
-    public function add(?CarbonImmutable $since): array
+    public function add(?CarbonImmutable $since, ?Closure $moves = null): array
     {
         $done = ['copied' => 0, 'missing' => 0];
         $files = StoredFile::query()->whereIn('bucket', self::BUCKETS)->whereNull('deleted_at')
             ->when($since !== null, fn ($query) => $query->where('created_at', '>', $since?->subHours(self::LOOK_BACK_HOURS)));
         foreach ($files->lazyById(500) as $file) {
+            $moves?->__invoke();
             if (! $this->place()->exists(self::path($file))) {
                 $done[$this->copy($file) ? 'copied' : 'missing']++;
             }
@@ -53,13 +56,17 @@ final readonly class FilesCopy
         return $done;
     }
 
-    /** @return int how many went */
-    public function removeDeleted(?CarbonImmutable $since, CarbonImmutable $now, int $keepDays): int
+    /**
+     * @param  (Closure(): void)|null  $moves  called before every file
+     * @return int how many went
+     */
+    public function removeDeleted(?CarbonImmutable $since, CarbonImmutable $now, int $keepDays, ?Closure $moves = null): int
     {
         $removed = 0;
         $files = StoredFile::query()->whereIn('bucket', self::BUCKETS)->where('deleted_at', '<', $now->subDays($keepDays))
             ->when($since !== null, fn ($query) => $query->where('deleted_at', '>', $since?->subDays(self::LONGEST_DAYS)));
         foreach ($files->lazyById(500) as $file) {
+            $moves?->__invoke();
             if ($this->place()->exists(self::path($file)) && $this->place()->delete(self::path($file))) {
                 $removed++;
             }
