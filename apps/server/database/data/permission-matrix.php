@@ -678,8 +678,8 @@ return [
     [
         'key' => 'payments.dues.read', 'module' => 'M08', 'touches_health_data' => false,
         'spec_action' => 'See the dues list',
-        'letters' => 'N N - N N N N N N S A N N A A',
-        'scope' => 'OPS S: the own area',
+        'letters' => 'N N - N N N N N N S A N N A A*',
+        'scope' => 'OPS S: the own area; APR A*: without people (RL-12)',
     ],
     [
         'key' => 'payments.dues.waive', 'module' => 'M08', 'touches_health_data' => false,
@@ -690,8 +690,8 @@ return [
     [
         'key' => 'payments.ledger.read', 'module' => 'M08', 'touches_health_data' => false,
         'spec_action' => 'See the ledger and money reports',
-        'letters' => 'N N - N N N N N N N A N N A A',
-        'scope' => null,
+        'letters' => 'N N - N N N N N N N A N N A A*',
+        'scope' => 'APR A*: without people (RL-12)',
     ],
     [
         'key' => 'payments.settings.change', 'module' => 'M08', 'touches_health_data' => false,

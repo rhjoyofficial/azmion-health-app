@@ -556,8 +556,8 @@ export type FinancePaymentPage = {
     payment: FinancePaymentRow;
     /** The number of the bank for this payment: what somebody types in its panel. */
     bankNumber: string | null;
-    /** The name of the login, or null. No phone. */
-    payerName: string | null;
+    /** The name of the login, or null. No phone. Missing: this viewer reads no payer, and no wallet either. */
+    payerName?: string | null;
     lines: PriceLine[];
     refunds: FinanceRefundRow[];
     papers: PaperLink[];
@@ -568,7 +568,7 @@ export type FinancePaymentPage = {
     held: HeldPayment | null;
     /** Null: nothing is left, a due of it is at the bank right now, or not for this viewer. */
     handRefund: HandRefundForm | null;
-    wallet: PayerWallet;
+    wallet: PayerWallet | null;
     listUrl: string;
 };
 
@@ -648,7 +648,8 @@ export type FinanceDueRow = {
     taka: number;
     /** What a refund has taken off it. */
     nettedTaka: number;
-    payerName: string | null;
+    /** Missing: this viewer reads no payer. */
+    payerName?: string | null;
     at: string;
     isAtBank: boolean;
     /** Somebody has asked for it: a second person has to agree. */

@@ -24,6 +24,7 @@ use App\Modules\Payments\Support\HandRefundDesk;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaperLinks;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\SeesPayers;
 use App\Modules\Payments\Support\TwoPeople;
 use App\Modules\Payments\Support\WalletBalance;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ final readonly class ShowPayment
         private PatientDisplayNames $names,
         private PaperLinks $papers,
         private WalletBalance $wallet,
+        private SeesPayers $seesPayers,
     ) {}
 
     /**
@@ -54,13 +56,14 @@ final readonly class ShowPayment
         $payment = Payment::query()->with('checkout')->findOr($paymentId, static fn () => throw new NotFoundHttpException);
         $basket = $payment->checkout ?? throw new NotFoundHttpException;
         $isOwn = $this->people->isOwn($viewer, $basket->payer_user_id, $basket->person_id);
+        $seesPayer = $this->seesPayers->of($viewer);
         $mayGive = Gate::forUser($viewer)->allows(MoneyRights::HAND_REFUND);
         $request = $mayGive ? RefundRequest::query()->with('checkout')->where('checkout_id', $basket->id)->where('status', 'open')->first() : null;
 
         return [
             'payment' => FinanceRows::payment($payment),
             'bankNumber' => $payment->gateway_bank_tran_id,
-            'payerName' => $this->names->namesFor([$basket->payer_user_id])[$basket->payer_user_id] ?? null,
+            ...($seesPayer ? ['payerName' => $this->names->namesFor([$basket->payer_user_id])[$basket->payer_user_id] ?? null] : []),
             'lines' => array_values(CheckoutLine::query()->where('checkout_id', $basket->id)->orderBy('id')->get()
                 ->map(static fn (CheckoutLine $line): array => ['kind' => $line->kind, 'taka' => $line->amount_taka])->all()),
             'refunds' => $this->rows->refunds($viewer, Refund::query()->where('checkout_id', $basket->id)->orderBy('id')->get()),
@@ -69,7 +72,7 @@ final readonly class ShowPayment
             'request' => $this->rows->openRequest($viewer, $request),
             'held' => $payment->status === PaymentStatus::OnHold->value ? $this->held($viewer, $payment, $isOwn) : null,
             'handRefund' => $mayGive && ! $isOwn ? $this->handRefund($basket) : null,
-            'wallet' => ['freeTaka' => $this->wallet->free($basket->payer_user_id), 'aloneUpToTaka' => $this->people->threshold(),
+            'wallet' => ! $seesPayer ? null : ['freeTaka' => $this->wallet->free($basket->payer_user_id), 'aloneUpToTaka' => $this->people->threshold(),
                 'adjustUrl' => ! $isOwn && Gate::forUser($viewer)->allows(MoneyRights::OF_KIND[AdjustWallet::KIND]) ? MoneyAddress::adjustWallet($basket->payer_user_id) : null],
             'listUrl' => MoneyAddress::PAYMENTS,
         ];

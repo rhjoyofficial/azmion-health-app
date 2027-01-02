@@ -134,9 +134,11 @@ function DueCard({
                 </Badge>
             </div>
             <div className="flex flex-col text-body text-text-secondary">
-                <p className="wrap-anywhere">
-                    {t('money_office.dues.payer', { name })}
-                </p>
+                {row.payerName === undefined ? null : (
+                    <p className="wrap-anywhere">
+                        {t('money_office.dues.payer', { name })}
+                    </p>
+                )}
                 <p>{format.dateTime(row.at)}</p>
                 {row.nettedTaka === 0 ? null : (
                     <p>

@@ -67,9 +67,11 @@ export default function FinancePayment({
                     <Fact label={t('money_office.payment.at')}>
                         {format.dateTime(payment.at)}
                     </Fact>
-                    <Fact label={t('money_office.payment.payer')}>
-                        {payerName ?? t('money_office.payment.nameless')}
-                    </Fact>
+                    {payerName === undefined ? null : (
+                        <Fact label={t('money_office.payment.payer')}>
+                            {payerName ?? t('money_office.payment.nameless')}
+                        </Fact>
+                    )}
                     <Fact label={t('money_office.payment.gateway')}>
                         {t(`money_office.gateway.${payment.gateway}`)}
                     </Fact>
@@ -158,7 +160,7 @@ export default function FinancePayment({
                     decide={decide}
                 />
             )}
-            {wallet.adjustUrl === null ? null : (
+            {wallet === null || wallet.adjustUrl === null ? null : (
                 <AdjustWallet
                     key={`wallet-${wallet.freeTaka}`}
                     url={wallet.adjustUrl}
