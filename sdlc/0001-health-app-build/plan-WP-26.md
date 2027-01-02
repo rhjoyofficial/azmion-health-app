@@ -207,6 +207,10 @@ Sample people, practice bank, practice SMS. Main presses, the owner says where t
 
 **Way back:** 26a, 26g and 26h are ordinary changes with their own requests; only 26g may need a migration (additive, its tables `service_checks` stand already). Tests and papers can be taken back at any time. Nothing here touches real data.
 
+## Known limits
+
+- **Nothing seals old data again after a new `APP_KEY`, and nothing builds the index of the numbers anew after a new `BLIND_INDEX_KEY`** (main, 2 January 2027). A new `APP_KEY` stands in front of the old one and never replaces it (`infra/server/runbooks/lost-keys.md`). The command `keys:reseal` is planned and built after the release. A key that somebody saw is the emergency: then it is built first. Its plan also decides the door through the guards that refuse a changed sealed column (about 20 tables).
+
 ## Questions for the owner
 
 1. **The link to the shop is a "Must" and is not there. Release without it?** Recommended: yes; 14d as soon as the shop can send its data.

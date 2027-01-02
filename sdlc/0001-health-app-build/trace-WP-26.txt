@@ -208,7 +208,7 @@ FR-EDU-06 | built | Education/Actions/Upload/TakePiece | Education/FilmUpload Ed
 FR-WEB-01 | built | Web/Http/Controllers/HomeController | Web/SiteHome Web/SiteCmsPages Web/SiteHardening |
 FR-WEB-02 | built | Web/Http/Controllers/BlogController | Web/SiteBlog |
 FR-WEB-03 | built | Admin/Actions/SetLegalDraft | Web/SiteLegal Admin/CmsLegalDraft |
-FR-WEB-04 | half | resources/js/pages/patient/home.tsx | tests/site/call-journeys.mjs Booking/BookConsult | Every step has its page, but the first page after the sign-in (WB-17) is a building-site sign: no next consult, no way to book, no help in danger. It is being built (wp/26-home). The walk in one piece is journey J1
+FR-WEB-04 | built | resources/js/pages/patient/home.tsx | tests/site/call-journeys.mjs Booking/BookConsult Home/PatientHome pages/patient/home.test.tsx | The home (WB-17) leads to help in danger, the next consult and the booking. The walk in one piece, from the sign-up to the receipt, is journey J1
 FR-WEB-05 | app | - | - | WP-27 to WP-32
 FR-WEB-06 | built | Core/Ui/UiPreferences Calls/Http/Support/CallPage | Web/SitePageBytes Calls/CallPage tests/site/page-journeys.mjs | -
 FR-WEB-07 | built | resources/js/kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx Ui/UiPreferences |

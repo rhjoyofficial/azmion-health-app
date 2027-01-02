@@ -4,7 +4,7 @@ Written by `python scripts/trace-web.py` from the files; do not change it by han
 
 | Kind | Built | Half | Missing | Phone apps | To be measured | Decision only | All |
 |---|---|---|---|---|---|---|---|
-| Functional | 151 | 6 | 11 | 6 | 0 | 0 | 174 |
+| Functional | 152 | 5 | 11 | 6 | 0 | 0 | 174 |
 | Business rules | 14 | 0 | 0 | 0 | 0 | 0 | 14 |
 | Non-functional | 6 | 2 | 0 | 0 | 4 | 0 | 12 |
 | Change requests | 36 | 1 | 0 | 2 | 2 | 3 | 44 |
@@ -36,7 +36,6 @@ Web screens of spec/06: 147, with a page 142, without one 5: WB-12 Partner clini
 | FR-AID-02 | M | listen silently to the call (D1) and keep a live transcript | The text comes from the sealed pieces of the recording, minutes later. A live text is 20c |
 | FR-AID-08 | M | run on a swappable AI vendor, including a self-hosted option | Only the practice AI stands behind the contract. No second vendor and no own machine has been tried (20c; the key is Joy's, K3) |
 | FR-BNC-02 | M | apply perk tiers (settings) | The steps of the shop and their discount stand. Without the link no patient can be on one |
-| FR-WEB-04 | M | let patients book and take calls on the website | Every step has its page, but the first page after the sign-in (WB-17) is a building-site sign: no next consult, no way to book, no help in danger. It is being built (wp/26-home). The walk in one piece is journey J1 |
 | NFR-01 | - | Security: OWASP ASVS level 2 practices; server-side authorisation on every record; secrets only in .env (Joy ... | Parts are proven package by package. One look over the whole, with the list of ASVS level 2: part 26d |
 | NFR-05 | - | Availability: design for 99.5% (measured only after deployment); every service has a health endpoint | The watch is built; the watcher outside and the 99.5 percent are seen on the real server only |
 | CR-22 | - | Doctors may upload documents as PDF from day one, besides JPG and PNG. PDFs with active content or encryption ... | The virus scanner is being built (wp/25s-scanner) |
@@ -302,7 +301,7 @@ Web screens of spec/06: 147, with a page 142, without one 5: WB-12 Partner clini
 | FR-WEB-01 | M | show a public website (services, doctors, how it works, FAQ) from the ... | built | Web/Http/Controllers/HomeController | Web/SiteHomeTest, Web/SiteCmsPagesTest, Web/SiteHardeningTest |
 | FR-WEB-02 | S | publish a health blog | built | Web/Http/Controllers/BlogController | Web/SiteBlogTest |
 | FR-WEB-03 | M | show legal pages with placeholder texts marked draft | built | Admin/Actions/SetLegalDraft | Web/SiteLegalTest, Admin/CmsLegalDraftTest |
-| FR-WEB-04 | M | let patients book and take calls on the website | **half** | pages/patient/home.tsx | tests/site/call-journeys.mjs, Booking/BookConsultTest |
+| FR-WEB-04 | M | let patients book and take calls on the website | built | pages/patient/home.tsx | tests/site/call-journeys.mjs, Booking/BookConsultTest, Home/PatientHomeTest, pages/patient/home.test.tsx |
 | FR-WEB-05 | M | deliver the patient app for Android AND iOS from the same Flutter ... | **app** | - | - |
 | FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | built | Core/Ui/UiPreferences, Calls/Http/Support/CallPage | Web/SitePageBytesTest, Calls/CallPageTest, tests/site/page-journeys.mjs |
 | FR-WEB-07 | M | follow easy-use design: large text option, plain Bangla, few steps | built | kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx, Ui/UiPreferencesTest |
@@ -414,6 +413,7 @@ Web screens of spec/06: 147, with a page 142, without one 5: WB-12 Partner clini
 - FR-SVC-02: Shut outside sample mode until the medical lead signs the wording
 - FR-SVC-10: What we owe a partner is counted; paying it out is not built (plan-WP-22, 22)
 - FR-BNC-03: True because nothing goes out at all; asked again when 14d is built
+- FR-WEB-04: The home (WB-17) leads to help in danger, the next consult and the booking. The walk in one piece, from the sign-up to the receipt, is journey J1
 - FR-WEB-05: WP-27 to WP-32
 - FR-WEB-06: -
 - FR-WEB-08: WP-33 to WP-36

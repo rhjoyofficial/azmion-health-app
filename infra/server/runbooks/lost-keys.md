@@ -35,7 +35,7 @@ Act as if it was used. Also do [data-breach.md](data-breach.md), from the same m
    APP_PREVIOUS_KEYS=base64:<old>
    ```
 
-   `dc up -d app horizon scheduler reverb`. New data is sealed with the new key. **The old one has to stay there for ever**, because nothing seals the old data again today. Whoever has an old copy **and** the old key can read it still: that cannot be undone, and the lawyer has to know it.
+   `dc up -d app horizon scheduler reverb`. New data is sealed with the new key. **A new `APP_KEY` never removes the old one: the old one has to stay there**, because nothing seals the old data again today (a known limit, `plan-WP-26.md`). Take it out, and every older name, number, paper and file is shut. When somebody has seen the key, call the developer at once: the command that seals the old data again (`keys:reseal`) is then built first, before anything else. Only when that command finds nothing left may the old key leave the server; the paper in the safe stays, because older copies need it. Whoever has an old copy **and** the old key can read it still: that cannot be undone, and the lawyer has to know it.
 4. **`RX_SEAL_SECRET`:** somebody can make papers that look like ours. A new pair at once. The line of the old public part stays in the code, else no old paper can be checked. Talk to the medical lead about papers signed since that day.
 5. **`BLIND_INDEX_KEY` and `PIN_PEPPER_KEY`:** dangerous only together with a copy of the database. Was that taken too: change the pepper (all PINs are set anew) and call the developer about the index.
 6. Write the new keys on paper at both places, and cross the old ones out. Do not throw the old `APP_KEY` away.
