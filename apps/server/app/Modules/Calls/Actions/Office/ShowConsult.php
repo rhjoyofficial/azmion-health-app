@@ -98,7 +98,7 @@ final class ShowConsult
             ->where(static fn (Builder $end) => $end->whereNull('ended_at')->orWhere('ended_at', '>', $first->created_at))
             ->when($last->ended_at !== null, static fn (Builder $gaps) => $gaps->where('started_at', '<', $last->ended_at))
             ->where(static fn (Builder $room) => $room->whereNull('call_session_id')->orWhereIn('call_session_id', $sessions->pluck('id')))
-            ->orderBy('started_at')->limit(100)->get()
+            ->orderBy('started_at')->orderBy('id')->limit(100)->get()
             ->map(static fn (CallLookGap $one): array => ['from' => $one->started_at->toIso8601ZuluString(), 'until' => $one->ended_at?->toIso8601ZuluString()])->all());
     }
 

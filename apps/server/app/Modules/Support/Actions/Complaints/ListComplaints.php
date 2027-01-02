@@ -44,7 +44,7 @@ final class ListComplaints
             'mine' => fn (Builder $query, string $on): Builder => $query->where('assigned_to', $on === '1' ? $staff->id : throw InvalidListQuery::filter('mine', 'Only 1.')),
             'late' => fn (Builder $query, string $on): Builder => $query->where('due_at', '<', $on === '1' ? $this->clock->now() : throw InvalidListQuery::filter('late', 'Only 1.')),
         ])->defaultSort($state === 'open' ? 'due_at' : '-created_at')->cursor($cases);
-        $urgent = array_values($this->readers->listed($staff)->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->limit(self::MOST_URGENT)->get()->all());
+        $urgent = array_values($this->readers->listed($staff)->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->orderBy('id')->limit(self::MOST_URGENT)->get()->all());
 
         $all = [...$page->data, ...$urgent];
         $names = LoginNames::of(array_column($all, 'assigned_to'));

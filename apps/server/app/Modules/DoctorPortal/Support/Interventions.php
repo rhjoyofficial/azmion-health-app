@@ -86,7 +86,7 @@ final class Interventions
     public function waiting(int $limit): array
     {
         return array_values(BookingIntervention::query()->where('patient_decision', Intervention::PENDING)
-            ->orderBy('decision_due_at')->limit($limit)->get()->map(fn (BookingIntervention $row): Intervention => self::seen($row))->all());
+            ->orderBy('decision_due_at')->orderBy('id')->limit($limit)->get()->map(fn (BookingIntervention $row): Intervention => self::seen($row))->all());
     }
 
     public function write(NewIntervention $new): Intervention

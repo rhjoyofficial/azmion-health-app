@@ -76,7 +76,7 @@ final readonly class ListValues
      */
     private static function numbersOf(Builder $seen, VaultItem $paper): array
     {
-        return ShownValue::of($seen->where('observations.vault_item_id', $paper->id)->orderByDesc('observations.observed_at')->orderBy('observations.id')->limit(self::OF_PAPER)->get());
+        return ShownValue::of($seen->where('observations.vault_item_id', $paper->id)->orderByDesc('observations.observed_at')->orderByDesc('observations.id')->limit(self::OF_PAPER)->get());
     }
 
     /** The kind an address names, also one that is not typed any more. */

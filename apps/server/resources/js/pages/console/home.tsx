@@ -13,7 +13,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import { AdminCard } from '@/kit/layouts/admin-page';
+import { AdminCard } from '@/kit/layouts/admin-card';
 import { WithoutIt } from '@/kit/notices/without';
 import type { ConsoleHomePageProps } from '@/types/auth-pages';
 import type { WorkDay, WorkDayRow } from '@/types/work-pages';
