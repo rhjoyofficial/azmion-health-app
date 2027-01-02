@@ -75,4 +75,45 @@ describe('a doctor whose balance is below zero', () => {
             screen.getByText(w('en', 'money_office.owes_us', { taka: '450৳' })),
         ).toBeInTheDocument();
     });
+
+    // Finding 23: one such doctor took the list away from all the others.
+    it('gets nothing, and the others can still be decided', () => {
+        setAdminPage('/admin/money/withdrawals', {
+            permissions: [
+                'payments.ledger.read',
+                'payments.withdrawals.decide',
+            ],
+        });
+        const other = { ...wanted, id: 'w-9', doctorName: 'Dr Other' };
+        renderKit(
+            <Withdrawals
+                {...withdrawals}
+                requests={{
+                    ...withdrawals.requests,
+                    data: [
+                        {
+                            ...wanted,
+                            amountTaka: 2000,
+                            readyTaka: -600,
+                            // A stop is named before the balance: both stand there.
+                            problem: 'payout_on_hold',
+                        },
+                        other,
+                    ],
+                }}
+            />,
+        );
+        const button = (word: 'agree_to' | 'refuse_to', name: string) =>
+            screen.queryByRole('button', {
+                name: w('en', `money_office.withdrawals.${word}`, { name }),
+            });
+
+        expect(
+            screen.getByText(w('en', 'money_office.owes_us', { taka: '600৳' })),
+        ).toBeVisible();
+        expect(screen.getByText(/Nothing can be paid out/)).toBeVisible();
+        expect(button('agree_to', wanted.doctorName)).toBeNull();
+        expect(button('refuse_to', wanted.doctorName)).toBeVisible();
+        expect(button('agree_to', other.doctorName)).toBeVisible();
+    });
 });
