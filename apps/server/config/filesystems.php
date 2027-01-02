@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // No address of the framework's own: what people may have goes out through FileStore.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
