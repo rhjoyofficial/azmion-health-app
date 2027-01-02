@@ -11,6 +11,7 @@ One page for each case. Read the first two lines, then do the steps in order. Do
 | Somebody saw or took data of patients who should not | [data-breach.md](data-breach.md) |
 | No admin can sign in (`art admin:back`) | [admin-back.md](admin-back.md) |
 | A new system has no admin yet (`art admin:first`) | [release.md](release.md), step B9 |
+| Files stay on "is being checked", the line `scanner` of the health page is red | [scanner.md](scanner.md) |
 | The secret of the call server has to change | [call-server-secret.md](call-server-secret.md) |
 | The website gets a new address, old prescriptions are still on paper | [old-addresses.md](old-addresses.md) |
 

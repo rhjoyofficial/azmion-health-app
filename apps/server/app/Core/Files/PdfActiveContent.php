@@ -55,8 +55,7 @@ use InflateContext;
  * This is the second layer (plan-WP-11 R13): the first is that staff see a document only drawn inside our own page.
  *
  * Out of reach: what an image or font holds as content (a malformed JPEG aimed at a decoder, say) is not judged
- * here. The upload WP's antivirus scan and PDF rewrite (CDR) step covers that, and must run before a vault file is
- * marked available.
+ * here. The virus scan covers that, and nothing goes out of the store before it (Scan/FileScans).
  */
 final class PdfActiveContent
 {
