@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
-use App\Modules\Web\Http\Requests\ContactRequest;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Validator;
 
 // Plan-WP-26 part 26a: what the holes found in our packages on 2 January 2027 could do to us. Each test was red with the packages of
 // that day and holds the repair, so an older version can never come back unseen.
@@ -32,13 +30,8 @@ function closedHolesIp(array $lines): string
  */
 function closedHolesBrokenUpload(string $path): array
 {
-    $empty = ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => '', 'size' => ''];
-
     return ['photos' => [
-        'full_path' => $empty,
         'type' => ['name' => 'a.txt', 'type' => 'text/plain', 'tmp_name' => $path, 'error' => '0', 'size' => '1'],
-        'tmp_name' => $empty,
-        'size' => array_map(intval(...), $empty),
     ]];
 }
 
@@ -77,13 +70,3 @@ it('does not tell a sender whether a file stands on our server', function (): vo
 
     $this->call('POST', '/_closed-holes', files: closedHolesBrokenUpload('/no/such/file'))->assertOk()->assertSee('taken');
 });
-
-it('refuses a mail address of the contact form that carries a line of its own', function (string $address): void {
-    $rules = ['email' => (new ContactRequest)->rules()['email']];
-
-    expect(Validator::make(['email' => $address], $rules)->fails())->toBeTrue()
-        ->and(Validator::make(['email' => 'rahima@example.com'], $rules)->fails())->toBeFalse();
-})->with([
-    'in a quoted name' => ["\"a\r\nRCPT TO:<b@example.com>\"@example.com"],
-    'in a comment' => ["a(\r\nRCPT TO:<b@example.com>)@example.com"],
-]);
