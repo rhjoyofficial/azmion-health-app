@@ -276,6 +276,7 @@ const WP12A_FIELDS = [
         'hasForm' => 'boolean',
         'hasVoice' => 'boolean',
         'waitsForYes' => 'boolean',
+        'asksAloud' => 'boolean',
         'url' => 'string | null',
         'cannotComeUrl' => 'string | null',
     ],

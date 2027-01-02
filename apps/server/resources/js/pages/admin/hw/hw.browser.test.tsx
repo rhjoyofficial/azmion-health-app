@@ -42,6 +42,17 @@ const pages: Record<string, { node: ReactElement; url: string }> = {
         node: <HelpBooking {...made.booking} />,
         url: `${made.AT}/bookings/b1`,
     },
+    'in-agreed': {
+        node: (
+            <HelpBooking
+                {...made.booking}
+                form={null}
+                isFormWritten
+                consent={{ ...made.booking.consent, isGiven: true, texts: [] }}
+            />
+        ),
+        url: `${made.AT}/bookings/b1`,
+    },
     'in-paid': {
         node: <HelpBooking {...made.paid} />,
         url: `${made.AT}/bookings/b1`,
