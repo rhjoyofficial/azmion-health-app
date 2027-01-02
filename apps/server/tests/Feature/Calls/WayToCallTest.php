@@ -38,8 +38,10 @@ it('leads the patient and the doctor from the booking to its call', function ():
 
 it('shows no way in to a doctor whose roles open no call, and the page of the call agrees', function (): void {
     // A supervisor is a doctor with one role more. Without the role of a doctor they lead a shift and hold no consult (spec/03).
-    DB::table('user_roles')->where('user_id', $this->scene->doctorLogin->id)->whereIn('role_id', DB::table('roles')->whereIn('code', ['DOC', 'DUT'])->select('id'))->delete();
-    expect(DB::table('user_roles')->where('user_id', $this->scene->doctorLogin->id)->count())->toBe(1);
+    $roles = DB::table('roles')->pluck('id', 'code');
+    $held = DB::table('user_roles')->where('user_id', $this->scene->doctorLogin->id);
+    (clone $held)->where('role_id', '!=', $roles['DOC'])->delete();
+    (clone $held)->update(['role_id' => $roles['SUP']]);
     app(PermissionSet::class)->flush();
 
     expect(($this->doctorSees)())->toBeNull();
