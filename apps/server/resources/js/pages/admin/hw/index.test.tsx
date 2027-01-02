@@ -211,6 +211,13 @@ describe('a patient who is registered', () => {
                 'These people will also see and manage the health record of Amena Khatun: Selina Begum.',
             ),
         ).toBeVisible();
+        // Only what the ages of the two allow: the server says which.
+        expect(
+            screen
+                .getAllByRole('option')
+                .map((one) => one.getAttribute('value'))
+                .filter(Boolean),
+        ).toEqual(['mother', 'grandparent', 'other']);
         await userEvent.selectOptions(screen.getByRole('combobox'), 'mother');
         await userEvent.click(
             screen.getByRole('checkbox', {

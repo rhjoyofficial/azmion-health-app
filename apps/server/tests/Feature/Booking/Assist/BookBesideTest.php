@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\RuleSets\RuleSetKind;
 use App\Models\User;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Actions\Assist\EndAssistSession;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
@@ -19,6 +20,7 @@ use Tests\Support\IntakeFixtures;
 use Tests\Support\PayFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RuleSetFixtures;
+use Tests\Support\SettingsFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -37,6 +39,27 @@ it('shows who is helped and nothing else of them', function (): void {
     expect(array_keys($props['patient']))->toBe(['name', 'age', 'sex'])->and($props['patient']['name'])->toBe($this->beside->person->display_name)
         ->and($props['bookings'])->toBe([])->and($props['bookUrl'])->toBe($this->beside->url('book'));
 });
+
+it('leaves nothing of the patient behind the back key once the help has ended', function (string $who): void {
+    $start = function (): bool {
+        $page = $this->withHeaders(SettingsFixtures::inertia())->get('/hw')->assertOk()->json();
+        $this->flushHeaders();
+
+        return $page['clearHistory'] ?? false;
+    };
+    $this->beside->visit()->assertOk();
+    expect($start())->toBeFalse();
+
+    if ($who === 'the worker') {
+        $this->beside->send('end')->assertStatus(303);
+    } else {
+        // Nobody can reach the browser of the worker at that moment: the next page they ask for does it.
+        app(EndAssistSession::class)->byPatient($this->beside->person->id, $this->beside->session->id);
+        $this->beside->visit()->assertNotFound();
+    }
+
+    expect($start())->toBeTrue()->and($start())->toBeFalse();
+})->with(['the worker', 'the patient']);
 
 it('leads from the danger signs to a time, with addresses of this session alone', function (string $path): void {
     $this->beside->clear()->assertStatus(303)->assertRedirect($this->beside->url('book/doctors'));

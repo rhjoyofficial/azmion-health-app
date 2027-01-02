@@ -159,6 +159,11 @@ describe('a code', () => {
         expect(field()).toHaveValue('GUESS');
         expect(pay('550৳')).toBeEnabled();
         await expectNoAxeViolations();
+
+        // The sentence is about the code that was sent: it goes with it.
+        await user.clear(field());
+        expect(screen.queryByText(/This code does not work\./)).toBeNull();
+        expect(field()).not.toHaveAttribute('aria-invalid', 'true');
     });
 
     it('that was typed and not used yet: the first press on "Pay" shows the new sum and pays nothing', async () => {

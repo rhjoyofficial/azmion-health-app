@@ -328,6 +328,24 @@ describe('a number that has an account', function (): void {
         expect(registerConsents($mother->id))->toHaveCount(3)->and(registerConsents($mother->id)['dependant_permission'][1])->toBe('patient_otp');
     });
 
+    it('offers and takes only what the two ages allow', function (string $born, array $offered, string $refused, string $taken): void {
+        Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Tuni', 'birth_date' => $born])));
+        $family = Help::page()['family'];
+        expect($family['relationships'])->toBe($offered)
+            // The worker reads what is possible, never how old the holder is.
+            ->and((string) json_encode($family))->not->toContain((string) DB::table('persons')->where('id', $this->own->id)->value('birth_date'));
+
+        $word = ['declaration' => true, 'versions' => ['dependant_permission' => $family['declaration']['version'] ?? 1]];
+        Help::send('patients/family', ['relationship' => $refused, ...$word])->assertSessionHasErrors(['relationship' => __('accounts_errors.relationship_age')]);
+        expect(Person::query()->count())->toBe(1);
+        Help::send('patients/family', ['relationship' => $taken, ...$word])->assertSessionHasNoErrors();
+        expect(DB::table('family_members')->where('relationship', $taken)->count())->toBe(1);
+    })->with([
+        'a child of seven' => ['01/05/2019', ['son', 'daughter', 'grandchild', 'sibling', 'other'], 'father', 'daughter'],
+        'an old woman' => ['01/05/1950', ['father', 'mother', 'grandparent', 'spouse', 'sibling', 'other'], 'son', 'mother'],
+        'somebody younger, grown up' => ['01/05/2005', ['son', 'daughter', 'grandchild', 'spouse', 'sibling', 'other'], 'grandparent', 'spouse'],
+    ]);
+
     it('names the other adults of that family before the word of a grown-up', function (): void {
         $wife = PeopleFixtures::adult(PeopleFixtures::group($this->own), PeopleFixtures::patient('Salma Uddin')[1]);
         Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Amena Khatun', 'birth_date' => '01/05/1950'])));

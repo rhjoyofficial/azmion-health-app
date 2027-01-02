@@ -69,6 +69,35 @@ function depFamily(): array
     return [$user, $holder, $group, PeopleFixtures::dependant($group)];
 }
 
+it('takes no relation that the two ages do not allow', function (string $born, string $relationship, bool $fits): void {
+    [$user, $person] = PeopleFixtures::patient('Karim Ali', '1990-04-12');
+    $group = PeopleFixtures::group($person);
+    PeopleFixtures::web($user);
+
+    $answer = PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['birth_date' => $born, 'relationship' => $relationship, 'declaration' => true]));
+
+    $fits ? $answer->assertSessionHasNoErrors() : $answer->assertSessionHasErrors(['relationship' => __('accounts_errors.relationship_age')]);
+    expect(FamilyMember::query()->where('member_role', 'dependant')->count())->toBe($fits ? 1 : 0);
+})->with([
+    'a child as father' => ['01/05/2019', 'father', false], 'a child as mother' => ['01/05/2019', 'mother', false],
+    'a child as grandparent' => ['01/05/2019', 'grandparent', false], 'a child as husband or wife' => ['01/05/2019', 'spouse', false],
+    'a mother who is younger' => ['01/05/1995', 'mother', false], 'a son who is older' => ['01/05/1960', 'son', false],
+    'born on the same day, a daughter' => ['12/04/1990', 'daughter', false],
+    'a mother who is older' => ['01/05/1960', 'mother', true], 'a younger wife' => ['01/05/2000', 'spouse', true],
+    'a sister of any age' => ['01/05/2019', 'sibling', true], 'an aunt' => ['01/05/1960', 'other', true], 'a grandchild' => ['01/05/2019', 'grandchild', true],
+]);
+
+it('asks the ages of the person and the holder, not of the adult who writes it down', function (): void {
+    [, $holder] = PeopleFixtures::patient('Amena Begum', '1950-01-01');
+    [$son, $sonPerson] = PeopleFixtures::patient('Karim Ali', '1990-04-12');
+    $group = PeopleFixtures::group($holder);
+    PeopleFixtures::adult($group, $sonPerson);
+    PeopleFixtures::web($son);
+
+    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['birth_date' => '01/05/1970', 'relationship' => 'mother', 'declaration' => true, 'seen_by' => FamilyMember::query()->where('person_id', $holder->id)->pluck('id')->all()]))
+        ->assertSessionHasErrors('relationship');
+});
+
 it('opens the add form of a group, and without a group the first-group form', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     PeopleFixtures::web($user);
