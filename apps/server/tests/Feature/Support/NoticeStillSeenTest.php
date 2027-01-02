@@ -273,7 +273,7 @@ it('has a branch for the first word of every notice that the app shows', functio
 
     // A new word here needs its answer in ReadableNotices and a test like those below, or its notices have a title and nothing else.
     expect($areas)->toEqualCanonicalizing([
-        'accounts', 'assist', 'booking', 'call', 'chat', 'complaint', 'consult', 'doctor', 'money', 'order', 'payment', 'perks', 'prescription', 'recording', 'referral',
+        'accounts', 'assist', 'booking', 'call', 'chat', 'complaint', 'consult', 'doctor', 'money', 'order', 'perks', 'prescription', 'record', 'recording', 'referral',
         'review', 'security', 'staff', 'support', 'system', 'vault',
     ])->and(DB::table('notification_templates')->where('channel', 'in_app')->where('key', 'like', 'vault.%')->distinct()->pluck('key')->all())->toEqualCanonicalizing([
         'vault.share.received', 'vault.share.started', 'vault.report_withdrawn', 'vault.report_withdrawn.doctor',
@@ -304,6 +304,16 @@ it('leads whoever was invited into a call to the page for the code', function ()
     NoticeFixtures::row($this->user, 'call.invited', ['type' => 'call_invite', 'id' => (string) Str::uuid7()]);
 
     wp15b_whole($this->user, 'call.invited', '/app/calls/code');
+});
+
+it('leads to "who saw my data" after a record was opened in an emergency, but no caregiver', function (): void {
+    $helper = BookingFixtures::caregiver($this->person, ['bookings', 'vault_all']);
+    foreach ([$this->user, $helper] as $each) {
+        NoticeFixtures::row($each, 'record.emergency_opened', ['type' => 'record_access', 'id' => (string) Str::uuid7(), 'person' => $this->person->id]);
+    }
+
+    wp15b_whole($this->user, 'record.emergency_opened', "/app/account/access-log?filter[person]={$this->person->id}");
+    wp15b_titleOnly($helper, 'record.emergency_opened');
 });
 
 it('tells that tokens have arrived', function (): void {

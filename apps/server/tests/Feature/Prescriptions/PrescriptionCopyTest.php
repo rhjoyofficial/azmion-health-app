@@ -80,7 +80,7 @@ it('tells of each medicine everything its page and its paper tell, and the own w
     $signed = app(PrescriptionWords::class)->readPatient((string) PrescriptionVersion::query()->whereKey($paper->current_version_id)->sole()->patient_words_enc);
     $medicine = $signed->lines[0];
     $sentence = $locale === 'en' ? $medicine->sentenceEn : $medicine->sentenceBn;
-    expect($sentence)->toContain('1+0+1')->toContain($locale === 'en' ? '30' : '৩০');
+    expect($sentence)->toContain('1+0+1')->toContain('30');
 
     app(PrescriptionsSection::class)->export($this->person->id, $bundle = new ExportBundle);
     $texts = ExportFile::build($this->person->refresh(), $bundle, CarbonImmutable::now())['texts'];

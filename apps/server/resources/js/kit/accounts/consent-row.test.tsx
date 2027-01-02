@@ -224,7 +224,9 @@ describe('the name of a consent', () => {
         ['pharmacy_send', 'Sending a prescription to a pharmacy'],
         ['invitee_call', 'Joining the call of somebody else'],
     ])('%s has words and is never shown as its key', (documentKey, name) => {
-        renderKit(<ConsentRow row={{ ...given, documentKey }} />);
+        renderKit(
+            <ConsentRow row={{ ...given, documentKey }} onRead={vi.fn()} />,
+        );
 
         expect(screen.getByRole('heading', { name })).toBeVisible();
         expect(screen.queryByText(documentKey)).toBeNull();

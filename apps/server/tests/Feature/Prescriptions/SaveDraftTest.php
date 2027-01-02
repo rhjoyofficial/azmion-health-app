@@ -29,7 +29,7 @@ beforeEach(function (): void {
 });
 
 it('says in words which field of a line is wrong, never its name in the code', function (string $locale, string $field, mixed $value, string $name): void {
-    $this->withUnencryptedCookie('locale', $locale);
+    $this->withCredentials()->withUnencryptedCookie('locale', $locale);
     $words = RxFixtures::save($this->consult, [RxFixtures::lineInput(over: [$field => $value])])->assertStatus(422)->json('errors')["lines.0.{$field}"][0];
 
     expect($words)->toContain(RxText::in($locale, $name))->not->toContain('lines');
