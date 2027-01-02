@@ -87,6 +87,8 @@ const shared = () => ({
 
 const home = () => ({
     ...emptyHome,
+    // The way to the records that this test opens is the one of the menu.
+    ways: { isRead: true, data: null },
     picker: {
         people: Object.entries(names).map(([id, name]) => ({
             personId: id,
@@ -303,6 +305,7 @@ configure({ asyncUtilTimeout: 20_000 });
 
 beforeAll(async () => {
     await preloadMessages('en', 'patient');
+    await preloadMessages('en', 'patient_home');
     await startApp();
 });
 

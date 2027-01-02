@@ -100,7 +100,18 @@ describe('the home of a patient on a small phone', () => {
         await page.viewport(360, 800);
         await renderKitPage(<PatientHome {...fullHome} />, {
             locale: 'bn',
-            props: { ...props, prefs: { low_data: true } },
+            props: {
+                ...props,
+                prefs: {
+                    locale: 'bn',
+                    locales: ['bn', 'en'],
+                    digits: 'bangla',
+                    number_grouping: 'lakh',
+                    large_text: false,
+                    low_data: true,
+                    theme: 'light',
+                },
+            },
         });
 
         expect(document.querySelectorAll('main img')).toHaveLength(0);

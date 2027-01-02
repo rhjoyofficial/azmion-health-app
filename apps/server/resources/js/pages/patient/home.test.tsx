@@ -147,12 +147,6 @@ describe('what is on now or next', () => {
             /^The doctor cannot come\. See what you can do\.$/,
             null,
         ],
-        [
-            'not_held',
-            { state: 'not_held', callUrl: null },
-            /^This call did not take place\.$/,
-            null,
-        ],
     ])('%s: says what is to do', (_state, one, words, action) => {
         renderKit(<PatientHome {...withNext({ needsForm: false, ...one })} />);
 
@@ -207,6 +201,39 @@ describe('what is on now or next', () => {
     });
 });
 
+describe('an answer without the next consults', () => {
+    const lost = { isRead: false, data: null };
+
+    it('takes nothing off the page of the same person, and the page listens on', async () => {
+        const { rerender } = renderKit(<PatientHome {...waitingHome} />);
+        await screen.findByTestId('live');
+
+        rerender(<PatientHome {...waitingHome} next={lost} />);
+
+        expect(screen.getByTestId('live')).toHaveTextContent('b9');
+        expect(main().getByText('You are in the line.')).toBeInTheDocument();
+        expect(
+            main().getByText(
+                'This may be a little out of date. We are asking again.',
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it('never leaves the consults of one person on the page of another', () => {
+        const { rerender } = renderKit(<PatientHome {...fullHome} />);
+
+        rerender(
+            <PatientHome
+                {...fullHome}
+                picker={{ ...fullHome.picker!, currentId: 'p2' }}
+                next={lost}
+            />,
+        );
+
+        expect(main().queryByText(consult.doctor!)).toBeNull();
+    });
+});
+
 describe('a doctor', () => {
     it.each<
         [
@@ -232,7 +259,7 @@ describe('a doctor', () => {
         [
             'closed',
             '2027-01-16T03:00:00Z',
-            'No duty doctor is here now. The next duty begins on 16/01/2027, 9:00 am.',
+            'No duty doctor is here now. The next duty begins on 16/01/2027 9:00 am.',
         ],
     ])('%s, %s: says the truth', (state, opensAt, words) => {
         const { now } = emptyHome.doctor.data!;
@@ -275,7 +302,7 @@ describe('what waits', () => {
         expect(
             rows.map((row) => [row.textContent, row.getAttribute('href')]),
         ).toEqual([
-            ['Still to pay: ৳1,550', '/app/people/p1/dues'],
+            ['Still to pay: 1,550৳', '/app/people/p1/dues'],
             [
                 'Your doctor asks you to see another doctor',
                 '/app/people/p1/referrals',

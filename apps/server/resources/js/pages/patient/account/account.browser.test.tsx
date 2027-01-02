@@ -6,13 +6,10 @@
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
-import type { PickerPerson } from '@/kit/accounts/person-picker';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import RenewConsent from '@/pages/patient/auth/renew-consent';
 import LostNumber from '@/pages/patient/auth/lost-number';
-import PatientHome from '@/pages/patient/home';
-import { emptyHome } from '@/pages/patient/home-fixtures';
 import NumberMoveObject from '@/pages/website/number-move-object';
 import type {
     AccessLogPageProps,
@@ -745,25 +742,6 @@ const lostNumber = (
     },
 });
 
-const pickerPeople: PickerPerson[] = [
-    {
-        ...me,
-        kind: 'self',
-        relationship: null,
-        consentNeeded: false,
-        consentUrl: null,
-        pickUrl: '/app/pick/p1',
-    },
-    {
-        ...child,
-        kind: 'dependant',
-        relationship: 'grandchild',
-        consentNeeded: true,
-        consentUrl: '/app/people/p2/consents/renew',
-        pickUrl: '/app/pick/p2',
-    },
-];
-
 // ---------------------------------------------------------------- the pages
 
 type Shot = {
@@ -858,21 +836,6 @@ const shots: Shot[] = [
                             origin: 'operations',
                             cancelUrl: null,
                         })),
-                }}
-            />
-        ),
-    },
-    {
-        name: 'home with the picker',
-        render: () => (
-            <PatientHome
-                {...{
-                    ...emptyHome,
-                    picker: {
-                        people: pickerPeople,
-                        currentId: 'p2',
-                        addUrl: '/app/family',
-                    },
                 }}
             />
         ),

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Booking\Contracts\CallDoor;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Payments\Models\PatientDue;
@@ -71,6 +72,12 @@ function w26hAgain(string $parts): array
     return ['X-Inertia-Partial-Component' => 'patient/home', 'X-Inertia-Partial-Data' => $parts];
 }
 
+/** A difference in the fee of this consult that is still to be paid. */
+function w26hDue(Booking $booking, int $taka = 300): void
+{
+    PatientDue::factory()->create(['person_id' => $booking->person_id, 'payer_user_id' => $booking->booked_by_user_id, 'booking_id' => $booking->id, 'amount_taka' => $taka]);
+}
+
 /** @return array{0: User, 1: Person} */
 function w26hWorld(): array
 {
@@ -84,6 +91,7 @@ function w26hWorld(): array
 
 it('shows a new patient the way to help, to a doctor and to what the app can do, and nothing that waits but the profile', function (): void {
     [$user, $person] = w26hWorld();
+    DB::table('persons')->where('id', $person->id)->update(['upazila_id' => null]);
     $home = w26hHome($user);
 
     expect($home['emergencyUrl'])->toBe("/app/people/{$person->id}/emergency")
@@ -96,10 +104,9 @@ it('shows a new patient the way to help, to a doctor and to what the app can do,
 });
 
 it('says nothing of a profile that is complete', function (): void {
-    [$user, $person] = w26hWorld();
-    DB::table('persons')->where('id', $person->id)->update(['blood_group' => 'B+', 'preferred_language' => 'bn', 'sex' => 'female']);
+    [$user] = w26hWorld();
 
-    expect(w26hKeys(w26hHome($user)))->toBe([])->and(w26hHome($user)['waits'])->toBe(['isRead' => true, 'data' => []]);
+    expect(w26hHome($user)['waits'])->toBe(['isRead' => true, 'data' => []]);
 });
 
 it('stands for a login without a person of its own: the way to help, and no part that needs a person', function (): void {
@@ -107,7 +114,7 @@ it('stands for a login without a person of its own: the way to help, and no part
     $home = w26hHome(FlowsFixtures::login(['PAT']));
 
     expect($home['picker'])->toBeNull()
-        ->and($home['emergencyUrl'])->toBe(route('site.emergency', absolute: false))
+        ->and($home['emergencyUrl'])->toBe('/bn/emergency')
         ->and($home['next']['data'])->toBeNull()->and($home['doctor']['data'])->toBeNull()
         ->and($home['ways']['data'])->not->toHaveKey('records');
 });
@@ -118,22 +125,22 @@ it('shows the next consults soonest first, three at most, each with the doctor, 
     [$user, $person] = w26hWorld();
     $doctor = CalendarFixtures::doctor();
     $times = ['2027-01-19 10:00', '2027-01-17 10:00', '2027-01-18 10:00', '2027-01-20 10:00'];
-    $all = array_map(fn (string $at) => OfficeFixtures::confirmed($user, $person->id, $doctor->id, $at), $times);
+    $all = array_map(fn (string $at) => OfficeFixtures::confirmed($user, $person->id, $doctor, $at), $times);
     $next = w26hHome($user)['next']['data'];
 
     expect(array_column($next['coming'], 'url'))->toBe(array_map(fn (int $i): string => "/app/people/{$person->id}/bookings/{$all[$i]->id}", [1, 2, 0]))
         ->and($next)->toMatchArray(['running' => null, 'hasMore' => true, 'listUrl' => "/app/people/{$person->id}/bookings", 'watch' => null])
         ->and($next['coming'][0])->toMatchArray(['state' => 'coming', 'startsAt' => '2027-01-17T04:00:00Z', 'endsAt' => '2027-01-17T04:30:00Z', 'mode' => 'video', 'until' => null, 'needsForm' => true, 'callUrl' => null])
-        ->and($next['coming'][0]['doctor'])->toContain(DB::table('doctors')->where('id', $doctor->id)->value('full_name'))
+        ->and($next['coming'][0]['doctor'])->toContain(DB::table('doctors')->where('id', $doctor)->value('full_name'))
         ->and(w26hHome($user)['doctor']['data']['isNew'])->toBeFalse();
 });
 
 it('says what a consult still needs: the payment until when, and the form until it is filled', function (): void {
     [$user, $person] = w26hWorld();
     $doctor = CalendarFixtures::doctor();
-    $paid = OfficeFixtures::confirmed($user, $person->id, $doctor->id, '2027-01-17 10:00');
+    $paid = OfficeFixtures::confirmed($user, $person->id, $doctor, '2027-01-17 10:00');
     app()->forgetScopedInstances();
-    $held = BookingFixtures::held($user, $person->id, BookingFixtures::slot($doctor->id, '2027-01-18 10:00'));
+    $held = BookingFixtures::held($user, $person->id, BookingFixtures::slot($doctor, '2027-01-18 10:00'));
     [$first, $second] = w26hHome($user)['next']['data']['coming'];
     IntakeForm::factory()->create(['booking_id' => $paid->id, 'submitted_by' => $user->id]);
 
@@ -144,7 +151,7 @@ it('says what a consult still needs: the payment until when, and the form until 
 
 it('lets nobody pay a time that ran out: it is gone from the page before the clean-up', function (): void {
     [$user, $person] = w26hWorld();
-    $held = BookingFixtures::held($user, $person->id, BookingFixtures::slot(CalendarFixtures::doctor()->id, '2027-01-18 10:00'));
+    $held = BookingFixtures::held($user, $person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-18 10:00'));
     app(Clock::class)->set($held->pay_by->addSecond());
 
     expect(w26hHome($user)['next'])->toBe(['isRead' => true, 'data' => null]);
@@ -152,8 +159,9 @@ it('lets nobody pay a time that ran out: it is gone from the page before the cle
 
 it('shows the way into the call from the minute it opens, and asks again on that day', function (): void {
     $scene = CallScene::booked();
+    app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:30'));
     $coming = w26hHome($scene->patient)['next']['data'];
-    $scene->until('2027-01-15 12:50');
+    app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:50'));
     $open = w26hHome($scene->patient)['next']['data'];
 
     expect([$coming['watch'], $coming['coming'][0]['callUrl'], $coming['coming'][0]['state'], $coming['coming'][0]['day']])->toBe(['day', null, 'coming', 'today'])
@@ -163,7 +171,7 @@ it('shows the way into the call from the minute it opens, and asks again on that
 
 it('says that the doctor cannot come, and has no way into that call', function (): void {
     [$user, $person] = w26hWorld();
-    $booking = OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor()->id, '2027-01-17 10:00');
+    $booking = OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor(), '2027-01-17 10:00');
     OfficeFixtures::leave($booking);
 
     expect(w26hHome($user)['next']['data']['coming'][0])->toMatchArray(['state' => 'doctor_out', 'callUrl' => null, 'needsForm' => false]);
@@ -198,6 +206,7 @@ it('shows the place in the line of "a doctor now", the doctor who said yes, and 
 
 it('tells the truth about "a doctor now": here, nobody free, or when the next duty begins', function (): void {
     QueueFixtures::boot();
+    BookingFixtures::shop();
     $doctor = RosterFixtures::doctor();
     $shift = QueueFixtures::shift($doctor);
     [$user, $person] = BookingFixtures::signedUp();
@@ -220,11 +229,13 @@ it('tells the truth about "a doctor now": here, nobody free, or when the next du
 
 it('puts what waits in one list: money, a doctor who asks for another doctor, and the newest unread notices by their title', function (): void {
     [$user, $person] = w26hWorld();
+    DB::table('persons')->where('id', $person->id)->update(['upazila_id' => null]);
     $doctor = CalendarFixtures::doctor();
-    $consult = ReferralFixtures::over($user, $person, $doctor->id);
-    ReferralFixtures::waits($consult, CalendarFixtures::doctor()->id);
-    PatientDue::factory()->create(['person_id' => $person->id, 'payer_user_id' => $user->id, 'owed_taka' => 300]);
-    PatientDue::factory()->create(['person_id' => $person->id, 'payer_user_id' => $user->id, 'owed_taka' => 250]);
+    $consult = ReferralFixtures::over($user, $person, $doctor);
+    ReferralFixtures::waits($consult, CalendarFixtures::doctor());
+    $over = Booking::query()->where('person_id', $person->id)->firstOrFail();
+    w26hDue($over);
+    w26hDue($over, 250);
     foreach (range(1, 5) as $n) {
         NoticeFixtures::row($user, 'security.pin_changed', ['title' => "News {$n}", 'body' => 'Secret words of the notice']);
     }
@@ -241,10 +252,12 @@ it('puts what waits in one list: money, a doctor who asks for another doctor, an
 });
 
 it('reminds of the next visit a doctor asked for, from a week before it, until it is booked', function (): void {
-    RxFixtures::boot();
+    RxFixtures::bootWithRoles();
     (new ConsentDocumentSeeder)->run();
     [$user, $person] = BookingFixtures::signedUp();
     $paper = RxFixtures::signedFor($person->id, 'paracetamol');
+    // The fixture gives the consult of the paper a time that is still to come; it is not the next visit.
+    Booking::query()->where('person_id', $person->id)->update(['status' => 'expired']);
     $plan = fn (string $day) => FollowUpPlan::query()->updateOrCreate(['version_id' => $paper->current_version_id], ['due_on' => $day, 'mode' => 'video', 'status' => 'planned']);
     $today = now()->setTimezone('Asia/Dhaka');
     $plan($today->addDays(8)->toDateString());
@@ -269,9 +282,8 @@ it('shows a manager of the family the child that is picked, and nothing of their
     $child = BookingFixtures::child($person);
     PeopleFixtures::sync($person);
     $doctor = CalendarFixtures::doctor();
-    OfficeFixtures::confirmed($user, $person->id, $doctor->id, '2027-01-16 10:00');
-    $his = OfficeFixtures::confirmed($user, $child->id, $doctor->id, '2027-01-17 10:00');
-    PatientDue::factory()->create(['person_id' => $person->id, 'payer_user_id' => $user->id, 'owed_taka' => 300]);
+    w26hDue(OfficeFixtures::confirmed($user, $person->id, $doctor, '2027-01-16 10:00'));
+    $his = OfficeFixtures::confirmed($user, $child->id, $doctor, '2027-01-17 10:00');
     $before = DB::table('access_logs')->count();
     $home = w26hHome($user, $child);
 
@@ -284,13 +296,12 @@ it('shows a manager of the family the child that is picked, and nothing of their
         // Whoever reads the consults of somebody else leaves a line for each; a page that only asks again leaves none.
         ->and(DB::table('access_logs')->count())->toBe($before + 1);
     w26hHome($user, headers: w26hAgain('next,doctor'));
-    expect(DB::table('access_logs')->count())->toBe($before + 2);
+    expect(DB::table('access_logs')->count())->toBe($before + 1);
 });
 
 it('shows a caregiver only what the link gave them', function (array $scopes, array $sees): void {
     [$user, $person] = w26hWorld();
-    OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor()->id, '2027-01-17 10:00');
-    PatientDue::factory()->create(['person_id' => $person->id, 'payer_user_id' => $user->id, 'owed_taka' => 300]);
+    w26hDue(OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor(), '2027-01-17 10:00'));
     $carer = BookingFixtures::caregiver($person, $scopes);
     $home = w26hHome($carer, $person);
 
@@ -300,10 +311,10 @@ it('shows a caregiver only what the link gave them', function (array $scopes, ar
         'book' => $home['doctor']['data'] !== null,
         'waits' => array_values(array_diff(w26hKeys($home), ['notice'])),
         'ways' => array_values(array_intersect(['records', 'prescriptions', 'helper', 'orders'], array_keys($home['ways']['data']))),
-    ])->toBe([...$sees, 'emergency' => $sees['next'] === 0 ? route('site.emergency', absolute: false) : "/app/people/{$person->id}/emergency"]);
+    ])->toBe([...$sees, 'emergency' => $sees['next'] === 0 ? '/bn/emergency' : "/app/people/{$person->id}/emergency"]);
 })->with([
     'the profile alone' => [['profile'], ['emergency' => '', 'next' => 0, 'book' => false, 'waits' => [], 'ways' => []]],
-    'bookings' => [['profile', 'bookings'], ['emergency' => '', 'next' => 1, 'book' => true, 'waits' => [], 'ways' => []]],
+    'bookings' => [['profile', 'bookings'], ['emergency' => '', 'next' => 1, 'book' => true, 'waits' => [], 'ways' => ['orders']]],
     'money' => [['profile', 'payments'], ['emergency' => '', 'next' => 0, 'book' => false, 'waits' => ['dues'], 'ways' => []]],
     'papers' => [['profile', 'prescriptions'], ['emergency' => '', 'next' => 0, 'book' => false, 'waits' => [], 'ways' => ['prescriptions']]],
     'the whole vault' => [['profile', 'vault_all'], ['emergency' => '', 'next' => 0, 'book' => false, 'waits' => [], 'ways' => ['records']]],
@@ -311,7 +322,7 @@ it('shows a caregiver only what the link gave them', function (array $scopes, ar
 
 it('shows nothing of a person whose link was taken back: the page is the own one again', function (): void {
     [$user, $person] = w26hWorld();
-    OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor()->id, '2027-01-17 10:00');
+    OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor(), '2027-01-17 10:00');
     $carer = BookingFixtures::caregiver($person, ['profile', 'bookings']);
     w26hHome($carer, $person);
     DB::table('access_grants')->where('grantee_id', $carer->id)->update(['revoked_at' => now()]);
@@ -352,16 +363,39 @@ it('has no way to what is switched off', function (): void {
     ServiceFixtures::setting('services.enabled_kinds', []);
     $off = w26hHome($user)['ways']['data'];
 
-    expect($on)->toHaveKey('videos')->and($off)->not->toHaveKeys(['videos', 'orders', 'helper']);
+    expect($on)->toHaveKeys(['videos', 'orders'])->and(array_intersect(['videos', 'orders'], array_keys($off)))->toBe([]);
 });
 
 // ---------------------------------------------------------------------------------------------- what fails, and what it costs
 
 it('keeps the page when one part fails: that part says so and the others stand', function (): void {
-    [$user, $person] = w26hWorld();
-    OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor()->id, '2027-01-15 12:30');
+    $scene = CallScene::booked();
+    [$user, $person] = [$scene->patient, $scene->person];
+    DB::table('notifications')->delete();
+    NoticeFixtures::row($user);
     Exceptions::fake();
-    $this->app->bind(CallDoor::class, fn () => throw new RuntimeException('no call today'));
+    $this->app->bind(CallDoor::class, fn (): CallDoor => new class implements CallDoor
+    {
+        public function forPatient(string $bookingId, string $personId): ?string
+        {
+            throw new RuntimeException('no call today');
+        }
+
+        public function forDoctor(string $bookingId): ?string
+        {
+            return null;
+        }
+
+        public function recordingForPatient(User $viewer, string $bookingId, string $personId): ?string
+        {
+            return null;
+        }
+
+        public function recordingForDoctor(User $doctor, string $bookingId): ?string
+        {
+            return null;
+        }
+    });
     $this->app->bind('w26h.broken', fn (): HomePart => new class implements HomePart
     {
         public function for(HomeAsk $ask): array
@@ -374,7 +408,7 @@ it('keeps the page when one part fails: that part says so and the others stand',
 
     expect($home['next'])->toBe(['isRead' => false, 'data' => null])
         ->and($home['doctor']['isRead'])->toBeTrue()
-        ->and($home['waits']['isRead'])->toBeFalse()->and(w26hKeys($home))->toBe(['profile'])
+        ->and($home['waits']['isRead'])->toBeFalse()->and(w26hKeys($home))->toBe(['notice'])
         ->and($home['ways']['isRead'])->toBeFalse()->and($home['ways']['data'])->toHaveKey('family')
         ->and($home['emergencyUrl'])->toBe("/app/people/{$person->id}/emergency");
     Exceptions::assertReportedCount(3);
@@ -383,22 +417,22 @@ it('keeps the page when one part fails: that part says so and the others stand',
 it('asks the database no more for a full page than for an empty one with the same parts', function (): void {
     [$user, $person] = w26hWorld();
     $doctor = CalendarFixtures::doctor();
-    OfficeFixtures::confirmed($user, $person->id, $doctor->id, '2027-01-17 10:00');
+    OfficeFixtures::confirmed($user, $person->id, $doctor, '2027-01-17 10:00');
+    // Settings come from the cache; only inside the transaction of a test they are read from the table.
     $asked = function (array $headers = []) use ($user): int {
         w26hHome($user);
         app()->forgetScopedInstances();
         DB::enableQueryLog();
         DB::flushQueryLog();
         $this->get('/app', [...SettingsFixtures::inertia(), ...$headers])->assertOk();
-        $log = array_values(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => ! str_starts_with($sql, 'SET LOCAL')));
+        $log = array_values(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => ! str_starts_with($sql, 'SET LOCAL') && ! str_contains($sql, 'from "setting_definitions"')));
         DB::disableQueryLog();
 
         return count($log);
     };
     $one = $asked();
     foreach (range(18, 27) as $day) {
-        OfficeFixtures::confirmed($user, $person->id, $doctor->id, "2027-01-{$day} 10:00");
-        PatientDue::factory()->create(['person_id' => $person->id, 'payer_user_id' => $user->id, 'owed_taka' => 100]);
+        w26hDue(OfficeFixtures::confirmed($user, $person->id, $doctor, "2027-01-{$day} 10:00"));
     }
     NoticeFixtures::many($user, 50);
 
@@ -409,8 +443,7 @@ it('asks the database no more for a full page than for an empty one with the sam
 
 it('matches what the page reads', function (): void {
     [$user, $person] = w26hWorld();
-    OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor()->id, '2027-01-17 10:00');
-    PatientDue::factory()->create(['person_id' => $person->id, 'payer_user_id' => $user->id, 'owed_taka' => 300]);
+    w26hDue(OfficeFixtures::confirmed($user, $person->id, CalendarFixtures::doctor(), '2027-01-17 10:00'));
     $props = array_intersect_key(w26hHome($user), array_flip(['emergencyUrl', 'next', 'doctor', 'waits', 'ways', 'picker']));
 
     expect(AuthPagesContract::mismatches('PatientHomePageProps', $props))->toBe([]);

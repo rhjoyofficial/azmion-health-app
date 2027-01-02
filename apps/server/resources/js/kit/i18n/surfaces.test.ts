@@ -371,6 +371,7 @@ const SAME_FILE: Record<string, string[]> = {
     'pages/admin/history.tsx': ['key'],
     'pages/admin/settings/show.tsx': ['own'],
     'pages/patient/auth/keep-account.tsx': ['key'],
+    'pages/patient/home.tsx': ['word'],
     'pages/website/doctors.tsx': ['word'],
     'pages/website/number-move-object.tsx': [
         'asks.title',
