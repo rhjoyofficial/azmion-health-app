@@ -6,10 +6,8 @@
 // which read those variables.
 import type { CSSProperties, ReactNode } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
+import { BUNDLED_MARK_URL, BrandSign } from '@/kit/navigation/brand-logo';
 import { cn } from '@/lib/utils';
-
-/** The bundled Dorodi mark (WP-06 R13): shown while no logo is saved. */
-export const BUNDLED_MARK_URL = '/brand/dorodi-mark-full-colour.svg';
 
 function scopedStyle(cssVars: Record<string, string>): CSSProperties {
     return Object.fromEntries(
@@ -41,11 +39,7 @@ export function BrandPreview({
 }) {
     const { t } = useI18n();
     const logo = (
-        <img
-            src={logoUrl ?? BUNDLED_MARK_URL}
-            alt={name}
-            className="size-8 shrink-0 object-contain"
-        />
+        <BrandSign name={name} logoUrl={logoUrl ?? BUNDLED_MARK_URL} />
     );
 
     return (
@@ -58,12 +52,7 @@ export function BrandPreview({
         >
             <Place label={t('admin_brand.preview.patient_app')}>
                 <div className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-4">
-                    <div className="flex items-center gap-2">
-                        {logo}
-                        <span className="text-body-strong text-text-primary">
-                            {name}
-                        </span>
-                    </div>
+                    <div className="flex items-center gap-2">{logo}</div>
                     <span className="inline-flex min-h-touch items-center self-start rounded-md bg-surface-primary px-4 text-button text-text-on-primary">
                         {t('admin_brand.preview.book')}
                     </span>
@@ -82,12 +71,7 @@ export function BrandPreview({
             </Place>
             <Place label={t('admin_brand.preview.doctor_app')}>
                 <div className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-4">
-                    <div className="flex items-center gap-2">
-                        {logo}
-                        <span className="text-body-strong text-text-primary">
-                            {name}
-                        </span>
-                    </div>
+                    <div className="flex items-center gap-2">{logo}</div>
                     <p className="text-body text-text-secondary">
                         {t('admin_brand.preview.queue')}
                     </p>
@@ -103,12 +87,9 @@ export function BrandPreview({
             <Place label={t('admin_brand.preview.website')}>
                 <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-primary p-4">
                     <div className="flex items-center gap-2">
-                        {/* A light tile: a teal mark would vanish on the teal bar. */}
+                        {/* A light tile: the logo in colour belongs on white ground. */}
                         <span className="flex rounded-md bg-surface-card p-1">
                             {logo}
-                        </span>
-                        <span className="text-body-strong text-text-on-primary">
-                            {name}
                         </span>
                     </div>
                     <span className="text-small text-text-on-primary">
@@ -118,12 +99,7 @@ export function BrandPreview({
             </Place>
             <Place label={t('admin_brand.preview.prescription')}>
                 <div className="flex items-center justify-between gap-3 rounded-lg border-t-4 border-border-default bg-surface-card p-4">
-                    <div className="flex items-center gap-2">
-                        {logo}
-                        <span className="text-body-strong text-text-primary">
-                            {name}
-                        </span>
-                    </div>
+                    <div className="flex items-center gap-2">{logo}</div>
                     <span className="text-small text-text-secondary">
                         {t('admin_brand.preview.support', {
                             phone: supportPhone,
