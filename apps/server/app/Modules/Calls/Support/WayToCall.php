@@ -29,9 +29,9 @@ final readonly class WayToCall implements CallDoor
         return $this->openConsult($bookingId) !== null;
     }
 
-    public function forDoctor(string $bookingId): ?string
+    public function forDoctor(User $doctor, string $bookingId): ?string
     {
-        $consult = $this->openConsult($bookingId);
+        $consult = $doctor->can(CallPermissions::JOIN) ? $this->openConsult($bookingId) : null;
 
         return $consult === null ? null : "/console/consults/{$consult}/work";
     }
