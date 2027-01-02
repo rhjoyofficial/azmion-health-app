@@ -54,6 +54,8 @@ const props: LegalHoldsPageProps = {
     actions: { place: '/admin/legal-holds' },
 };
 
+const PERSON = '0199c5d2-7b1a-7c3e-9f00-2a6b4c8d0e11';
+
 async function openPlace(user: ReturnType<typeof userEvent.setup>) {
     await user.click(
         screen.getByRole('button', { name: 'Place a legal hold' }),
@@ -142,7 +144,7 @@ describe('legal holds', () => {
 
         await user.type(
             within(sheet).getByRole('textbox', { name: /^Person ID/ }),
-            'x-77',
+            PERSON,
         );
         await user.type(
             within(sheet).getByRole('textbox', {
@@ -157,7 +159,7 @@ describe('legal holds', () => {
         expect(post).toHaveBeenCalledTimes(1);
         expect(post).toHaveBeenCalledWith(
             '/admin/legal-holds',
-            { person_id: 'x-77', reason: 'Court letter 115 asks for this' },
+            { person_id: PERSON, reason: 'Court letter 115 asks for this' },
             expect.any(Object),
         );
     });
@@ -195,7 +197,7 @@ describe('legal holds', () => {
 
         await user.type(
             within(sheet).getByRole('textbox', { name: /^Person ID/ }),
-            'x-77',
+            PERSON,
         );
         await user.type(
             within(sheet).getByRole('textbox', {
@@ -295,4 +297,27 @@ describe('legal holds', () => {
 
         expect(screen.getByText('No legal holds')).toBeInTheDocument();
     });
+
+    it.each(['+8801711000222', '01711000222', 'Amina Begum'])(
+        'says that %s is not a person ID, before anything is sent',
+        async (typed) => {
+            const user = userEvent.setup();
+            renderKit(<LegalHolds {...props} />);
+            const sheet = within(await openPlace(user));
+            const id = sheet.getByRole('textbox', { name: /^Person ID/ });
+            await user.type(id, typed);
+            await user.type(
+                sheet.getByRole('textbox', { name: /^Reason for the hold/ }),
+                'Court letter 115 asks for this',
+            );
+            await user.click(
+                sheet.getByRole('button', { name: 'Place the hold' }),
+            );
+
+            expect(id).toHaveAccessibleDescription(
+                /a long line of letters and digits, not the phone number/,
+            );
+            expect(post).not.toHaveBeenCalled();
+        },
+    );
 });

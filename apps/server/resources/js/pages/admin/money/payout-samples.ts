@@ -124,6 +124,7 @@ export const toPay: BatchItemRow = {
     paidUrl: `${HOME}/batches/b-1/items/i-1/paid`,
     failedUrl: `${HOME}/batches/b-1/items/i-1/failed`,
     returnedUrl: null,
+    waitsSince: null,
 };
 
 export const wasPaid: BatchItemRow = {

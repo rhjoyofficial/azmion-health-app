@@ -24,6 +24,7 @@ import {
     refunds,
     request,
     triesOver,
+    twice,
     wrongAmount,
 } from './samples';
 
@@ -426,4 +427,15 @@ describe('a patient who asks', () => {
             screen.getByText(w('en', 'money_office.why_not.own_side')),
         ).toBeInTheDocument();
     });
+});
+
+it('on the page of a second payment says which payment the sum is from', () => {
+    const words =
+        'This sum is from the payment that counts, not from this second one.';
+    const { unmount } = renderKit(<FinancePayment {...onePayment} />);
+    expect(screen.queryByText(words)).toBeNull();
+    unmount();
+    renderKit(<FinancePayment {...onePayment} payment={twice} />);
+
+    expect(screen.getByText(words)).toBeVisible();
 });

@@ -100,10 +100,13 @@ it('needs an admin for the approval when the owner stopped a request in the last
     $this->postJson("{$url}/approve", MoveFixtures::approval($move))->assertStatus(403)->assertJsonPath('title', __('accounts_errors.phone_move_needs_admin'));
     $page = historyPage($url, 'admin/accounts/phone-move');
     expect($page['move']['needsAdmin'])->toBeTrue()
+        ->and($page['move']['viewerMayApprove'])->toBeFalse()
         ->and($page['actions']['approve'])->toBeNull();
 
     AccessFixtures::signIn($this->admin);
-    expect(historyPage($url, 'admin/accounts/phone-move')['actions']['approve'])->not->toBeNull()
+    $page = historyPage($url, 'admin/accounts/phone-move');
+    expect($page['actions']['approve'])->not->toBeNull()
+        ->and($page['move']['viewerMayApprove'])->toBeTrue()
         ->and(historyApprove($this->admin, $move))->toBeNull()
         ->and($move->refresh()->status)->toBe('completed');
 });
