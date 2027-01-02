@@ -110,7 +110,7 @@ function Row({ paper, onOpen }: { paper: CallPaper; onOpen: () => void }) {
                     <span className="min-w-0 break-words">
                         {paper.name ?? t('call.chat.somebody')}
                     </span>
-                    <DateText value={paper.sentAt} mode="time" />
+                    <DateText value={paper.sentAt} mode="moment" />
                 </span>
             </span>
             {paper.url === null ? null : (

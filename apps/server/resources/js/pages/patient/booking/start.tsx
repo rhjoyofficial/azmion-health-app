@@ -270,7 +270,7 @@ export default function BookingStart(page: BookingStartPage) {
                         >
                             <p className="text-body text-text-primary">
                                 {t('booking_find.start.clear_body', {
-                                    time: format.time(page.clearUntil),
+                                    time: format.moment(page.clearUntil),
                                 })}
                             </p>
                             {goOn}

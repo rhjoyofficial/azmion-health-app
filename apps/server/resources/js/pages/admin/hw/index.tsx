@@ -306,7 +306,7 @@ export default function HelpAPatient({
                                     </p>
                                     <p className="text-small text-text-secondary">
                                         {t('assist.until', {
-                                            time: format.time(one.endsAt),
+                                            time: format.moment(one.endsAt),
                                         })}
                                     </p>
                                 </div>

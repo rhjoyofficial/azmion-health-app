@@ -63,7 +63,7 @@ export function DutyStatusSwitch({ duty }: { duty: ShiftsPageProps['duty'] }) {
                 {hint}
                 {shiftEndsAt === null
                     ? null
-                    : ` ${t('roster.duty.until', { time: format.time(shiftEndsAt) })}`}
+                    : ` ${t('roster.duty.until', { time: format.moment(shiftEndsAt) })}`}
             </p>
         </div>
     );

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\DoctorPortal\Jobs\EndUnpaidChatsJob;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Support\DoctorChatPurpose;
 use App\Modules\Payments\Actions\Checkout\StartPayment;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\RefundRequest;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\StartedPayment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,10 +22,12 @@ use Tests\Support\AiServiceFake;
 use Tests\Support\BookingFixtures;
 use Tests\Support\HelperPagesContract;
 use Tests\Support\HelperScene;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PaymentPagesContract;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures;
+use Tests\Support\RefundFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\RxFixtures;
 
@@ -284,4 +288,162 @@ it('is quoted and paid by the app too', function (): void {
     PeopleFixtures::api('POST', "/api/v1/doctor-chats/{$chat->id}/checkout", ['total' => 200, 'use_wallet' => false], [...$headers, 'Idempotency-Key' => (string) Str::uuid()])->assertSuccessful();
 
     expect(Checkout::query()->sole()->only(['purpose_type', 'purpose_id', 'subtotal_taka']))->toBe(['purpose_type' => 'doctor_chat', 'purpose_id' => $chat->id, 'subtotal_taka' => 200]);
+});
+
+// ------------------------------------------------------------------------------------- what the pages say about the money
+
+/** The talk as the helper shows it: the words of every line that says what became of a case, and the button below. */
+function paid21_talk(HelperScene $scene): array
+{
+    $talk = $scene->call('GET', "talks/{$scene->talkId}")->assertOk()->json();
+
+    return [array_values(array_column(array_filter($talk['lines'], fn (array $line): bool => $line['kind'] === 'sent'), 'text')), $talk['doctor'], $talk];
+}
+
+function paid21_word(string $key): string
+{
+    return (string) __("helper_replies.{$key}", [], 'en');
+}
+
+/** The home page of this login while it looks at the person. @return array<string, mixed>|null the line of the open fee */
+function paid21_home(HelperScene $scene, User $as): ?array
+{
+    app()->forgetScopedInstances();
+    PeopleFixtures::web($as);
+    if ($as->id !== $scene->user->id) {
+        PeopleFixtures::form('post', "/app/people/{$scene->person->id}/pick", [], '/app')->assertRedirect();
+        app()->forgetScopedInstances();
+    }
+    $waits = PeopleFixtures::page('/app')[1]['waits'];
+    expect($waits['isRead'])->toBeTrue();
+
+    return collect($waits['data'])->firstWhere('key', 'chat_fee');
+}
+
+/** Paid, and the hours to answer are over. */
+function paid21_late(HelperScene $scene): DoctorChat
+{
+    $chat = paid21_send($scene);
+    paid21_pay($scene->user, $chat->id);
+    $scene->clock->set($chat->refresh()->sla_due_at->addMinute());
+
+    return $chat;
+}
+
+describe('the helper and the page of the case say the same', function (): void {
+    it('says that no doctor has it before it is paid, with the same sum and the same way to pay', function (): void {
+        $chat = paid21_send($this->scene);
+        [$words, $doctor, $talk] = paid21_talk($this->scene);
+
+        expect($words)->toBe([paid21_word('not_paid_yet')])
+            ->and($doctor['chatId'])->toBe($chat->id)->and($doctor['fee'])->toBe(paid21_page($this->scene->user, $chat->id)['fee'])->and($doctor['fee']['taka'])->toBe(200)
+            ->and(HelperPagesContract::mismatches('HelperTalk', $talk))->toBe([]);
+    });
+
+    it('says that it went to the doctors once it is paid, and asks for no money any more', function (): void {
+        $chat = paid21_send($this->scene);
+        paid21_pay($this->scene->user, $chat->id);
+        [$words, $doctor] = paid21_talk($this->scene);
+
+        expect($words)->toBe([paid21_word('sent')])->and($doctor['chatId'])->toBe($chat->id)->and($doctor['fee'])->toBeNull();
+    });
+
+    it('says of a case that nobody paid that it did not go, also while the next one is with the doctors', function (): void {
+        $first = paid21_send($this->scene);
+        $this->scene->clock->set($first->pay_by);
+        paid21_end();
+        $second = paid21_send($this->scene, 'Which dose is right for me?');
+        paid21_pay($this->scene->user, $second->id);
+
+        expect(paid21_talk($this->scene)[0])->toBe([paid21_word('not_paid'), paid21_word('sent')]);
+    });
+
+    it('stores no word that the money could make wrong: the copy of the own data has it too', function (): void {
+        paid21_send($this->scene);
+        $line = AiChatMessage::query()->where('session_id', $this->scene->talkId)->whereNotNull('doctor_chat_id')->sole();
+
+        expect($line->body_enc)->toBe(paid21_word('sent_with_fee'));
+    });
+
+    it('goes to the doctors at once without a fee', function (): void {
+        AiServiceFake::setting('doctor_chat.fee_taka', 0);
+        paid21_send($this->scene);
+        [$words, $doctor] = paid21_talk($this->scene);
+
+        expect($words)->toBe([paid21_word('sent')])->and($doctor['fee'])->toBeNull();
+    });
+});
+
+describe('the home page', function (): void {
+    it('has the open fee among the sums to pay until it is paid', function (): void {
+        $chat = paid21_send($this->scene);
+
+        expect(paid21_home($this->scene, $this->scene->user))->toMatchArray(['taka' => 200, 'url' => "/app/people/{$this->scene->person->id}/doctor-chats/{$chat->id}/pay"]);
+        paid21_pay($this->scene->user, $chat->id);
+        expect(paid21_home($this->scene, $this->scene->user))->toBeNull();
+    });
+
+    it('asks for no money that nobody takes any more, also before the clean-up', function (): void {
+        $chat = paid21_send($this->scene);
+        $this->scene->clock->set($chat->pay_by);
+
+        expect(paid21_home($this->scene, $this->scene->user))->toBeNull();
+    });
+
+    it('tells a caregiver only with both rights, and writes that into the access log once an hour', function (): void {
+        $chat = paid21_send($this->scene);
+        $acts = BookingFixtures::caregiver($this->scene->person, ['profile', 'act_for']);
+        $pays = BookingFixtures::caregiver($this->scene->person, ['profile', 'payments']);
+        $both = BookingFixtures::caregiver($this->scene->person, ['profile', 'act_for', 'payments']);
+        $reads = fn (): int => DB::table('access_logs')->where('person_id', $this->scene->person->id)->where('subject_id', $chat->id)->count();
+
+        expect(paid21_home($this->scene, $acts))->toBeNull()->and(paid21_home($this->scene, $pays))->toBeNull()->and($reads())->toBe(0);
+        expect(paid21_home($this->scene, $both))->not->toBeNull()->and($reads())->toBe(1);
+        PeopleFixtures::page('/app');
+        expect($reads())->toBe(1);
+    });
+});
+
+describe('a paid case that nobody answered in time', function (): void {
+    it('says what was paid and leads to the request for the money, which then stands before finance', function (): void {
+        $chat = paid21_late($this->scene);
+        $page = paid21_page($this->scene->user, $chat->id);
+
+        expect($page['state'])->toBe('late')->and($page['paid'])->toBe(['taka' => 200, 'paymentUrl' => "/app/payments/{$chat->checkout_id}", 'isAsked' => false])
+            ->and(HelperPagesContract::mismatches('DoctorAnswer', $page))->toBe([]);
+
+        $payment = PeopleFixtures::page($page['paid']['paymentUrl'])[1];
+        expect($payment['askRefundUrl'])->not->toBeNull();
+        PeopleFixtures::form('POST', $payment['askRefundUrl'], ['reason' => 'Nobody answered me in time.'], $page['paid']['paymentUrl'])->assertSessionHasNoErrors();
+        $request = RefundRequest::query()->sole();
+        expect($request->only(['checkout_id', 'asked_by', 'status']))->toBe(['checkout_id' => $chat->checkout_id, 'asked_by' => $this->scene->user->id, 'status' => 'open'])
+            // The case itself stays where it was: a doctor may still answer.
+            ->and($chat->refresh()->status)->toBe('waiting')
+            ->and(paid21_page($this->scene->user, $chat->id)['paid']['isAsked'])->toBeTrue();
+
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn(OfficeFixtures::office(['FIN'], 'Ann Office'));
+        expect(RefundFixtures::page('/admin/money/refunds', 'admin/money/refunds')['requests']['rows'])->toHaveCount(1);
+    });
+
+    it('tells whoever did not pay what was paid, without a way that leads nowhere', function (): void {
+        $chat = paid21_late($this->scene);
+        $acts = BookingFixtures::caregiver($this->scene->person, ['profile', 'act_for']);
+
+        expect(paid21_page($acts, $chat->id)['paid'])->toBe(['taka' => 200, 'paymentUrl' => null, 'isAsked' => false]);
+    });
+
+    it('says nothing of the money before it is late', function (): void {
+        $chat = paid21_send($this->scene);
+        paid21_pay($this->scene->user, $chat->id);
+
+        expect(paid21_page($this->scene->user, $chat->id)['paid'])->toBeNull();
+    });
+
+    it('says nothing of money when nobody paid any', function (): void {
+        $free = paid21_send($this->scene, HelperScene::DANGER);
+        $this->scene->clock->set($free->sla_due_at->addMinute());
+        $page = paid21_page($this->scene->user, $free->id);
+        expect($page['state'])->toBe('late')->and($page['paid'])->toBeNull();
+    });
 });

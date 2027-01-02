@@ -88,7 +88,13 @@ const sent = (nth = 0) => {
 
 useLooks();
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+    // The day of the samples: a time alone is a time of today.
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2027-01-15T06:00:00Z'),
+    });
     post.mockReset();
     signedIn({}, '/app/people/p1/book');
 });

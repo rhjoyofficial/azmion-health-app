@@ -8,12 +8,48 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { EmergencyLine } from '@/kit/feedback/emergency';
+import { UnpaidChat } from '@/kit/helper/unpaid-chat';
 import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useFresh } from '@/kit/support/use-fresh';
 import type { DoctorAnswerPage } from '@/types/helper-pages';
 
 const EVERY_MS = 60_000;
+
+/** Paid, and no answer yet: what was paid and who can ask for it. Only what is true today: nothing goes back by itself, and no hour is named. */
+function PaidFor({
+    paid,
+}: {
+    paid: NonNullable<DoctorAnswerPage['chat']['paid']>;
+}) {
+    const { t, digits, grouping } = useI18n();
+    const taka = formatMoney(paid.taka, { digits, grouping });
+    if (paid.paymentUrl === null) {
+        return <p>{t('helper_page.answer.late_paid_other', { taka })}</p>;
+    }
+
+    return (
+        <>
+            <p>
+                {t(
+                    paid.isAsked
+                        ? 'helper_page.answer.late_asked'
+                        : 'helper_page.answer.late_paid',
+                    { taka },
+                )}
+            </p>
+            <Button asChild variant="secondary" className={wrapButton}>
+                <Link href={paid.paymentUrl}>
+                    {t(
+                        paid.isAsked
+                            ? 'helper_page.answer.see_payment'
+                            : 'helper_page.answer.ask_back',
+                    )}
+                </Link>
+            </Button>
+        </>
+    );
+}
 
 export default function DoctorAnswer({
     barName,
@@ -22,11 +58,7 @@ export default function DoctorAnswer({
     bookUrl,
     helperUrl,
 }: DoctorAnswerPage) {
-    const { t, digits, grouping } = useI18n();
-    const taka =
-        chat.fee === null
-            ? ''
-            : formatMoney(chat.fee.taka, { digits, grouping });
+    const { t } = useI18n();
     const { url } = usePage();
     const [path = ''] = url.split('?');
     const isOlder = url.includes('before=');
@@ -46,30 +78,7 @@ export default function DoctorAnswer({
             <Head title={t('helper_page.answer.head')} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4">
                 <EmergencyLine />
-                {chat.fee === null ? null : (
-                    <Alert
-                        tone="warning"
-                        title={t('helper_page.answer.unpaid', { taka })}
-                    >
-                        <div className="flex flex-col items-start gap-3">
-                            <p>{t('helper_page.answer.unpaid_text')}</p>
-                            {chat.fee.payBy === null ? null : (
-                                <p>
-                                    {t('helper_page.answer.pay_by')}{' '}
-                                    <DateText
-                                        value={chat.fee.payBy}
-                                        mode="datetime"
-                                    />
-                                </p>
-                            )}
-                            <Button asChild className={wrapButton}>
-                                <Link href={chat.fee.payUrl}>
-                                    {t('helper_page.answer.pay', { taka })}
-                                </Link>
-                            </Button>
-                        </div>
-                    </Alert>
-                )}
+                {chat.fee === null ? null : <UnpaidChat fee={chat.fee} />}
                 {chat.state === 'unpaid_ended' ? (
                     <Alert
                         tone="info"
@@ -85,7 +94,12 @@ export default function DoctorAnswer({
                 ) : null}
                 {chat.state === 'late' ? (
                     <Alert tone="warning" title={t('helper_page.answer.late')}>
-                        {t('helper_page.answer.late_text')}
+                        <div className="flex flex-col items-start gap-3">
+                            <p>{t('helper_page.answer.late_text')}</p>
+                            {chat.paid === null ? null : (
+                                <PaidFor paid={chat.paid} />
+                            )}
+                        </div>
                     </Alert>
                 ) : null}
                 {chat.state === 'closed' ? (
