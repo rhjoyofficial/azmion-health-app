@@ -25,6 +25,7 @@ const props: ForgotPinPageProps = {
         verifyCode: '/app/pin/forgot/verify',
         setPin: '/app/pin/forgot/pin',
         signIn: '/app/sign-in',
+        lostNumber: '/app/lost-number',
     },
 };
 
@@ -55,6 +56,26 @@ describe.each(['en', 'bn'] as const)('forgot PIN, %s', (locale) => {
 });
 
 describe('forgot PIN', () => {
+    it.each([
+        ['phone', true],
+        ['code', true],
+        ['new_pin', false],
+        ['done', false],
+    ] as const)(
+        '%s step: the way for a lost number is there (%s), as long as a code is needed',
+        (step, there) => {
+            renderKit(
+                <ForgotPin {...props} step={step} phoneMasked="*******678" />,
+            );
+
+            expect(
+                screen
+                    .queryAllByRole('link', { name: 'I lost my old number' })
+                    .map((link) => link.getAttribute('href')),
+            ).toEqual(there ? ['/app/lost-number'] : []);
+        },
+    );
+
     it('phone step sends the number', async () => {
         const user = userEvent.setup();
         renderKit(<ForgotPin {...props} />);

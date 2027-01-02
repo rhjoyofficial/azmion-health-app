@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+use Tests\Support\AccessFixtures;
+use Tests\Support\AuthPagesContract;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\PeopleFixtures;
+
+/*
+ * Finding 61 of the walk of WP-26: the page for somebody who lost the old number worked and nothing led there. The sign-in and "Forgot PIN"
+ * name it, also while they wait for a code that goes to a dead SIM.
+ */
+
+beforeEach(function (): void {
+    AccessFixtures::boot();
+});
+
+it('names the way on the sign-in and on Forgot PIN, before and after the code was sent, and it opens', function (string $page, string $component): void {
+    foreach (['phone', 'code'] as $step) {
+        if ($step === 'code') {
+            PeopleFixtures::form('post', "{$page}/code", ['phone' => FlowsFixtures::phone()], $page)->assertRedirect();
+        }
+        [$shown, $props] = PeopleFixtures::page($page);
+        expect($shown)->toBe($component)->and($props['step'])->toBe($step)->and(AuthPagesContract::mismatches($component, $props))->toBe([])
+            ->and($props['actions']['lostNumber'] ?? null)->toBe('/app/lost-number');
+    }
+
+    expect(PeopleFixtures::page('/app/lost-number')[0])->toBe('patient/auth/lost-number');
+})->with([
+    ['/app/sign-in', 'patient/auth/sign-in'],
+    ['/app/pin/forgot', 'patient/auth/forgot-pin'],
+]);
+
+it('names no such way to staff and doctors, whose number support does not move', function (string $surface): void {
+    [, $props] = PeopleFixtures::page("/{$surface}/sign-in");
+
+    expect($props['actions'])->toHaveKey('lostNumber', null);
+})->with(['console', 'admin']);

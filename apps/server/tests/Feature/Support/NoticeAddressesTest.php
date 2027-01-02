@@ -81,8 +81,10 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['console', 'emergency_access', null],
     ['app', 'record_access', '/app/account/access-log?filter[person]='.NOTICE_PERSON],
     ['admin', 'record_access', null],
+    // The page of the security, by its address that asks for no consent first: a move must be stopped at once (WP-26, finding 62).
+    ['app', 'phone_move', '/app/settings/devices'],
+    ['console', 'phone_move', null],
     // No page for it on this website, or the offer is gone.
-    ['app', 'phone_move', null],
     ['admin', 'doctor_fee_offer', null],
     // The money: the payer comes to what was paid, finance to the payment or to the request. Sums still to pay stand in the wallet.
     ['app', 'checkout', '/app/payments/'.NOTICE_THING],
