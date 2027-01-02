@@ -1261,7 +1261,7 @@ FR-SVC-01, 03, 04, 10; FR-RX-09; FR-BKG-10.
 | address_enc | text | NULL | home visits |
 | checkout_id | uuid | NULL | FK checkouts |
 | total_taka | bigint | NOT NULL | CHECK >= 0 |
-Indexes: (partner_id, status, created_at DESC) (Q: partner order queue, partner sees only own); (person_id, created_at DESC) (Q: my orders); (status) (Q: admin order tracking).
+Indexes: (partner_id, status, created_at DESC) (Q: partner order queue, partner sees only own); (person_id, created_at DESC) (Q: my orders); (status) (Q: admin order tracking). Since migration 026044: (partner_id) INCLUDE (partner_share_taka, partner_back_taka, status, refund_settled_at) (Q: money owed to each partner, and the plain index on the partner); (kind, created_at DESC, id DESC) (Q: office list of one kind); (partner_id, sent_at DESC, id DESC) WHERE sent_at IS NOT NULL AND status IN ('completed','cancelled','rejected') (Q: a partner's orders that are over).
 
 ### `service_order_items` · Sensitive: S · Retention: service_orders
 Columns: order_id uuid NOT NULL FK service_orders CASCADE, partner_service_id uuid NULL FK partner_services, medicine_id uuid NULL FK medicines, CHECK (num_nonnulls(partner_service_id, medicine_id) = 1), name_snapshot text NOT NULL, quantity integer NOT NULL CHECK (quantity > 0), unit_price_taka bigint NOT NULL CHECK >= 0, line_total_taka bigint NOT NULL CHECK (line_total_taka = quantity * unit_price_taka).

@@ -29,11 +29,12 @@ use Tests\Support\ServiceFixtures as Svc;
 
 const WP22A_MIGRATION = 'migrations/2026_12_30_022000_extend_service_orders.php';
 
-/** They go first and come back last: 14c adds a word to the same list, and 22b stands on 22a. */
+/** They go first and come back last: 14c adds a word to the same list, and 22b stands on 22a; 026044 puts another index in the place of one. */
 const WP22A_ON_TOP = [
     'migrations/2026_12_31_014030_two_people_for_earn_rules.php',
     'migrations/2026_12_31_022010_answer_of_a_pharmacy.php',
     'migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',
+    'migrations/2026_12_31_026044_add_the_indexes_of_the_order_lists.php',
 ];
 
 /** @param array<string, mixed> $values */
