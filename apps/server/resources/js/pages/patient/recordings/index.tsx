@@ -56,9 +56,6 @@ export default function Recordings({ recordings }: RecordingListPage) {
             actingFor={null}
         >
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
-                <h1 className="text-h1 text-text-primary">
-                    {t('recording.list.title')}
-                </h1>
                 <DataTable
                     prop="recordings"
                     data={recordings}

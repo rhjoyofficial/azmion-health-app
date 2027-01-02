@@ -49,7 +49,7 @@
     "incident_desk.again_why": "কেন আবার খোলা হচ্ছে?",
     "incident_desk.raise": "আরও খারাপ বলে সেভ করুন",
     "incident_desk.raise_to": "পরে আরও খারাপ জানা গেছে। এখন কতটা খারাপ?",
-    "incident_desk.raise_why": "কী হয়েছে? অন্তত ২০ অক্ষর।",
+    "incident_desk.raise_why": "কী হয়েছে? অন্তত 20 অক্ষর।",
     "incident_desk.worse_from_to": "“{from}” থেকে “{to}”",
     "incident_desk.aids": "কলের লেখা ও এআইয়ের নোট",
     "incident_desk.event.reported": "জানানো হয়েছে",

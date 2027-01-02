@@ -16,7 +16,7 @@
     "work_errors.chat_own_side": "এই চ্যাটটি আপনার জন্য নয়। অন্য একজন ডাক্তার এটি নেবেন।",
     "work_errors.chat_answered": "এই চ্যাটের উত্তর আগেই দেওয়া হয়েছে।",
     "work_errors.chat_over": "এই চ্যাটটি বন্ধ।",
-    "work_errors.emergency_reason_short": "রেকর্ডটি এখন কেন দরকার, অন্তত ২০ অক্ষরে লিখুন।",
+    "work_errors.emergency_reason_short": "রেকর্ডটি এখন কেন দরকার, অন্তত 20 অক্ষরে লিখুন।",
     "work_errors.emergency_own_side": "এই রোগী আপনি নিজে বা আপনার পক্ষের কেউ। ডিউটির অন্য একজন ডাক্তারকে দেখতে হবে।",
     "work_errors.emergency_nobody_to_tell": "আর কাউকে জানানো যাচ্ছে না, তাই রেকর্ডটি বন্ধ থাকছে। অফিসে ফোন করুন।",
     "work_errors.own_consult": "এই পরামর্শে আপনি ছিলেন, অথবা এটি আপনার দিকের কারও। অন্য কাউকে এটি দেখতে হবে।",

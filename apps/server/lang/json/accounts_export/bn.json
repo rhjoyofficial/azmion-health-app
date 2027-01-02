@@ -81,7 +81,7 @@
     "accounts_export.value.booking_by.doctor": "ডাক্তার",
     "accounts_export.value.booking_by.system": "নিজে থেকে",
     "accounts_export.value.booking_danger.clear": "এসব লক্ষণের কোনোটি নেই",
-    "accounts_export.value.booking_danger.emergency_shown": "বিপদের লক্ষণ বেছে নেওয়া হয়েছিল, ৯৯৯ দেখানো হয়েছে",
+    "accounts_export.value.booking_danger.emergency_shown": "বিপদের লক্ষণ বেছে নেওয়া হয়েছিল, 999 দেখানো হয়েছে",
     "accounts_export.value.booking_doctor_out.cancel": "বাতিল",
     "accounts_export.value.booking_doctor_out.pass": "একই সময়ে অন্য ডাক্তার",
     "accounts_export.value.booking_doctor_out.reschedule": "অন্য সময়",

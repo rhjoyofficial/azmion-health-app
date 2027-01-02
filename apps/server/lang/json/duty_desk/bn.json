@@ -66,7 +66,7 @@
     "duty_desk.ask.doctor": "ডাক্তার",
     "duty_desk.ask.doctor_missing": "একজন ডাক্তার বেছে নিন।",
     "duty_desk.ask.reason": "কারণ",
-    "duty_desk.ask.reason_hint": "অন্তত ১০টি অক্ষর। রোগীর স্বাস্থ্য নিয়ে কিছু লিখবেন না।",
+    "duty_desk.ask.reason_hint": "অন্তত 10টি অক্ষর। রোগীর স্বাস্থ্য নিয়ে কিছু লিখবেন না।",
     "duty_desk.ask.offer.title": "{name}: একজন ডাক্তারের কাছে দেবেন?",
     "duty_desk.ask.offer.body": "ডাক্তার এরপরও হ্যাঁ বা না বলবেন।",
     "duty_desk.ask.offer.confirm": "ডাক পাঠান",

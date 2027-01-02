@@ -16,7 +16,7 @@
     "admin_audit.form.any_kind": "সব ধরন",
     "admin_audit.form.id": "জিনিসের আইডি",
     "admin_audit.form.reason": "কেন দেখা দরকার?",
-    "admin_audit.form.reason_hint": "অন্তত ১০ অক্ষর। আপনার নাম, সময় আর এই কারণ লেখা থাকে।",
+    "admin_audit.form.reason_hint": "অন্তত 10 অক্ষর। আপনার নাম, সময় আর এই কারণ লেখা থাকে।",
     "admin_audit.form.go": "খুঁজুন",
     "admin_audit.form.filled": "উপরে বসানো হয়েছে। শুধু সেটি দেখতে খুঁজুন চাপুন।",
     "admin_audit.too_long": "সর্বোচ্চ {days} দিন বেছে নিন",
