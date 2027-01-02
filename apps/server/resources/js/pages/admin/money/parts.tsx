@@ -305,7 +305,8 @@ export function DecisionDialog({
                           minLength: 10,
                           maxLength: 500,
                           label: noteLabel ?? t('money_office.note.label'),
-                          hint: noteHint ?? t('money_office.note.hint'),
+                          // The second person, and whoever approves, reads these words and sees no patient (RL-12).
+                          hint: `${noteHint ?? t('money_office.note.hint')} ${t('money_office.note.nobody')}`,
                       }
                     : undefined
             }

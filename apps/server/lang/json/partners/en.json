@@ -82,7 +82,7 @@
     "partners.share_new": "New share in percent",
     "partners.share_hint": "For example 12.5. Empty: the share that holds for all partners.",
     "partners.share_note": "Why",
-    "partners.share_note_hint": "At least 10 letters. The second colleague reads it.",
+    "partners.share_note_hint": "At least 10 letters. The second colleague reads it. No names, no illness.",
     "partners.share_ask": "Ask a second colleague",
     "partners.back": "All partners",
     "partners.toast.made": "The partner is written down. Now add the place and the prices.",
