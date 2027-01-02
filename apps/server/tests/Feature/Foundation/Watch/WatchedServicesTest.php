@@ -38,7 +38,7 @@ it('only names services in its lists that exist', function (): void {
 
 it('blames Valkey alone for everything that cannot be read without it', function (): void {
     // Seen with a real look and no Valkey, 2 January 2027: each of them was red with "Connection refused".
-    $standAlone = ['database', 'database_log', 'cache', 'storage', 'mail', 'realtime', 'calls', 'web', 'seal_lists'];
+    $standAlone = ['database', 'database_log', 'cache', 'storage', 'mail', 'realtime', 'calls', 'web', 'seal_lists', 'table_parts'];
     $fall = array_keys(array_filter(config()->array('health.watch.needs'), fn (array $needs): bool => in_array('cache', $needs, true)));
 
     expect($fall)->toEqualCanonicalizing(array_values(array_diff(app(Probes::class)->names(), $standAlone)));

@@ -116,3 +116,25 @@ it('leaves the backups out for who may not see them', () => {
         screen.queryByText(w('en', 'admin_system.backups.title')),
     ).toBeNull();
 });
+
+it('says what to do about the months of the large tables, and only while they are short', () => {
+    const service = (state: 'red' | 'well') => ({
+        service: 'table_parts',
+        state,
+        since: null,
+        detail: null,
+    });
+    const todo = /owner php artisan core:partitions --months=24/;
+    const { unmount } = renderKit(
+        <System {...systemPage({ services: [service('red')] })} />,
+    );
+    expect(
+        within(line(w('en', 'admin_system.service.table_parts'))).getByText(
+            todo,
+        ),
+    ).toBeVisible();
+    unmount();
+
+    renderKit(<System {...systemPage({ services: [service('well')] })} />);
+    expect(screen.queryByText(todo)).toBeNull();
+});

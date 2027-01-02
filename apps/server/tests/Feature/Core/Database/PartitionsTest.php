@@ -11,6 +11,7 @@ use App\Modules\Education\Models\HealthVideoEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\SmallAccount;
 use Tests\Unit\Core\Audit\Fixtures\PlainSubject;
 
 /*
@@ -45,6 +46,28 @@ it('runs as core:partitions and says what it made', function (): void {
     $this->artisan('core:partitions', ['--months' => 1])
         ->expectsOutputToContain('All partitions already exist.')
         ->assertSuccessful();
+});
+
+// Finding 54: on a server the app owns no table, and the monthly run must not fail every month over what only the owner can do.
+it('ends well for an account that owns nothing when every month is there', function (): void {
+    TestClock::install('2031-05-20 10:00:00');
+    app(Partitions::class)->ensureAll(24);
+    SmallAccount::stepIn(SmallAccount::make());
+
+    $this->artisan('core:partitions')->expectsOutputToContain('All partitions already exist.')->assertSuccessful();
+});
+
+it('makes nothing for an account that owns nothing, says which month is missing and who can make it, and ends well', function (): void {
+    TestClock::install('2031-05-20 10:00:00');
+    SmallAccount::stepIn(SmallAccount::make());
+
+    $this->artisan('core:partitions')
+        ->expectsOutputToContain('audit_logs_2031_05')
+        ->expectsOutputToContain('dc run --rm owner php artisan core:partitions --months=24')
+        ->doesntExpectOutputToContain('All partitions already exist.')
+        ->assertSuccessful();
+
+    expect(DB::scalar("SELECT to_regclass('audit_logs_2031_05')"))->toBeNull();
 });
 
 it('bounds each month in UTC and puts a row on either side of midnight in its own month', function (): void {
