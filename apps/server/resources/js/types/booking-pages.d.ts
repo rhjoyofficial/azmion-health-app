@@ -365,8 +365,10 @@ export type IntakeStep = {
 
 /** A stored recording. */
 export type VoiceNote = {
-    /** Why: plays it: a signed link that lives `files.url_minutes`; the access is asked again at every play. Who: side; doctor. Basis: D24. */
-    url: string;
+    /** Why: plays it: a signed link that lives `files.url_minutes`; the access is asked again at every play. Null while `check` is there. Who: side; doctor. Basis: D24. */
+    url: string | null;
+    /** Why: no address because the scanner stands in the way; ABSENT otherwise. Who: side; doctor. Basis: plan-WP-25 D25. */
+    check?: 'waiting' | 'refused';
     /** Why: how long it is. Read by the server from the file. Who: side; doctor. Basis: D24. */
     seconds: number;
     /** Why: when it was recorded. Who: side; doctor. Basis: D24. */

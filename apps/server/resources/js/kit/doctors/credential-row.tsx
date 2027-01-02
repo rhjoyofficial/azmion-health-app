@@ -14,6 +14,7 @@ import { PdfViewer } from '@/kit/content/pdf-viewer';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { FileCheckNote } from '@/kit/feedback/file-check-note';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -45,8 +46,8 @@ export function CredentialRow({
     children,
 }: {
     credential: ReviewCredential;
-    /** Asks the server for the page's documents again, once a link has lived its minutes. */
-    onRenew: () => void;
+    /** Asks the server for the page's documents again, once a link has lived its minutes or the scanner has looked; over with the answer. */
+    onRenew: () => void | Promise<void>;
     /** What the reader can do with the document. */
     children?: ReactNode;
 }) {
@@ -192,7 +193,7 @@ function FileOfDocument({
     file: ReviewFile;
     number: number;
     document: string;
-    onRenew: () => void;
+    onRenew: () => void | Promise<void>;
     onOpened: () => void;
 }) {
     const { t } = useI18n();
@@ -238,7 +239,7 @@ function FileOfDocument({
         }
 
         setWaitsForNew(true);
-        onRenew();
+        void onRenew();
     };
     const askWithReason = async (reason?: string) => {
         setBusy(true);
@@ -297,6 +298,13 @@ function FileOfDocument({
                     </Button>
                 )}
             </div>
+            {file.check === undefined ? null : (
+                <FileCheckNote
+                    reader
+                    check={file.check}
+                    onAgain={async () => onRenew()}
+                />
+            )}
             {refusal === null ? null : (
                 <p role="alert" className="text-body text-text-danger">
                     {refusal}
