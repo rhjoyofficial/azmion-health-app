@@ -47,13 +47,13 @@ it('brings a value that comes while the desk stands open, without a word about i
     $before = daw_ask($this->doctor);
     AlertFixtures::danger($this->user, $this->person, '31.25');
     $this->clock->advance('3 minutes');
-    AlertFixtures::type($this->user, $this->person, AlertFixtures::value('potassium', '7.1'));
+    AlertFixtures::type($this->user, $this->person, AlertFixtures::value('systolic', '200'));
     $after = daw_ask($this->doctor);
 
     expect($before)->toHaveKey('dutyAlerts', null)->and($before['menuCounts'])->toBe([])
         ->and($after['dutyAlerts'])->toBe(['waiting' => 2, 'newestAt' => '2027-01-15T06:03:00Z', 'againMinutes' => 15, 'isInCall' => false])
         ->and($after['menuCounts'])->toBe(['critical-alerts' => 2])
-        ->and((string) json_encode($after))->not->toContain('Rahima', '31.25', 'glucose', 'potassium', $this->person->id);
+        ->and((string) json_encode($after))->not->toContain('Rahima', '31.25', 'glucose', 'systolic', $this->person->id);
 });
 
 it('is over when somebody has taken it, also another doctor, and the number of the menu stays true', function (): void {
@@ -73,7 +73,8 @@ it('is over when somebody has taken it, also another doctor, and the number of t
 
 it('says when the doctor talks with a patient, so that the page does not ring into the call', function (): void {
     AlertFixtures::danger($this->user, $this->person);
-    $booking = OfficeFixtures::row($this->person->id, $this->user->id, AlertFixtures::doctorId($this->doctor), 'in_call', '2027-01-15 12:00');
+    // A booked consult of before the shift that runs late.
+    $booking = OfficeFixtures::row($this->person->id, $this->user->id, AlertFixtures::doctorId($this->doctor), 'in_call', '2027-01-15 10:00');
     $before = daw_ask($this->doctor)['dutyAlerts'];
     $session = CallSession::factory()->create([
         'consult_id' => Consult::factory()->inProgress()->create(['booking_id' => $booking->id])->id,
@@ -129,8 +130,8 @@ it('keeps the page when the question about the values fails: the number is left 
 });
 
 it('costs one statement about the values for the word and the number together, and none when the page does not ask for them', function (): void {
-    foreach (['31', '7.1', '170'] as $at => $number) {
-        AlertFixtures::type($this->user, $this->person, AlertFixtures::value(['glucose', 'potassium', 'sodium'][$at], $number));
+    foreach (['glucose' => '31', 'systolic' => '200', 'pulse' => '200'] as $code => $number) {
+        AlertFixtures::type($this->user, $this->person, AlertFixtures::value($code, $number));
     }
     $count = function (string $only): array {
         DB::enableQueryLog();
