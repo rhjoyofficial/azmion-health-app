@@ -11,6 +11,7 @@
 @source '../js/hooks/{server-words,use-failed-answer-toast,use-flash-toast,use-limit-toast,use-toast-top}.ts';
 @source '../js/kit/accounts/limit-line.tsx';
 @source '../js/kit/actions/button.tsx';
+@source '../js/kit/actions/wrap-button.ts';
 @source '../js/kit/auth/{code-step,sign-in-photo-panel}.tsx';
 @source '../js/kit/booking/news-focus.ts';
 @source '../js/kit/content/content-blocks.tsx';

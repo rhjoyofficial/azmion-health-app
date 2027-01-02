@@ -76,7 +76,7 @@ function pov_accept(): ?array
 {
     app()->forgetScopedInstances();
     $request = DeletionFixtures::asked(test()->person, test()->user);
-    $stop = app(DeletionChecks::class)->atAccept($request, test()->admin);
+    $stop = DB::transaction(fn () => app(DeletionChecks::class)->atAccept($request, test()->admin));
     $request->forceFill(['status' => 'cancelled'])->save();
 
     return $stop === null ? null : [$stop->refusal, $stop->blockers];
