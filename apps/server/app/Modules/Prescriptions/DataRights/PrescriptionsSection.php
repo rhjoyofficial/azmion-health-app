@@ -45,8 +45,11 @@ final class PrescriptionsSection implements PersonDataSection
     {
         $bells = ErasureLog::delete($ctx, 'medication_reminders', 'DELETE FROM medication_reminders WHERE person_id = ? RETURNING id', [$personId]);
 
-        return (new ErasureReport)->deleted('medication_reminders', $bells)
-            ->kept('prescriptions', DB::table('prescriptions')->where('person_id', $personId)->count(), self::RECORD)
-            ->kept('files', DB::table('files')->where('owner_person_id', $personId)->whereNull('deleted_at')->whereRaw(PrescriptionPapers::CONDITION)->count(), self::RECORD);
+        $report = (new ErasureReport)->deleted('medication_reminders', $bells)
+            ->kept('prescriptions', DB::table('prescriptions')->where('person_id', $personId)->count(), self::RECORD);
+        $papers = DB::table('files')->where('owner_person_id', $personId)->whereNull('deleted_at')->whereRaw(PrescriptionPapers::CONDITION)->count();
+
+        // Several sections speak about files, so this one only does when it keeps some.
+        return $papers > 0 ? $report->kept('files', $papers, self::RECORD) : $report;
     }
 }
