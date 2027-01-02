@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Calls\Models\CallParticipant;
+use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\WriteAlertOutcome;
 use App\Modules\Vault\Support\AlertOutcome;
@@ -70,9 +73,19 @@ it('is over when somebody has taken it, also another doctor, and the number of t
 
 it('says when the doctor talks with a patient, so that the page does not ring into the call', function (): void {
     AlertFixtures::danger($this->user, $this->person);
-    OfficeFixtures::row($this->person->id, $this->user->id, AlertFixtures::doctorId($this->doctor), 'in_call', '2027-01-15 12:00');
+    $booking = OfficeFixtures::row($this->person->id, $this->user->id, AlertFixtures::doctorId($this->doctor), 'in_call', '2027-01-15 12:00');
+    $before = daw_ask($this->doctor)['dutyAlerts'];
+    $session = CallSession::factory()->create([
+        'consult_id' => Consult::factory()->inProgress()->create(['booking_id' => $booking->id])->id,
+        'gate_opened_at' => $this->clock->now(), 'gate_reason' => 'mode_off', 'last_seen_at' => $this->clock->now(),
+    ]);
+    CallParticipant::factory()->create(['call_session_id' => $session->id, 'user_id' => $this->doctor->id, 'role' => 'doctor', 'connected' => true]);
+    $talks = daw_ask($this->doctor)['dutyAlerts'];
+    // A call nobody has looked at for a while is no reason to keep still: a lost row must not silence the desk for ever.
+    $this->clock->advance('2 minutes');
 
-    expect(daw_ask($this->doctor)['dutyAlerts'])->toMatchArray(['waiting' => 1, 'isInCall' => true]);
+    expect($before)->toMatchArray(['waiting' => 1, 'isInCall' => false])->and($talks)->toMatchArray(['waiting' => 1, 'isInCall' => true])
+        ->and(daw_ask($this->doctor)['dutyAlerts'])->toMatchArray(['waiting' => 1, 'isInCall' => false]);
 });
 
 it('tells a supervisor without a shift the same', function (): void {
