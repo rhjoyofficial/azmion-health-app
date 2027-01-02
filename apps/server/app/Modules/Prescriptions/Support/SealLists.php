@@ -6,7 +6,6 @@ namespace App\Modules\Prescriptions\Support;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Audit\AuditSubjectReader;
-use App\Core\Settings\SettingsService;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +23,7 @@ final readonly class SealLists
 
     private const string WRITTEN = 'prescription.seal_list_written';
 
-    public function __construct(private SealListStore $store, private AuditLogger $audit, private AuditSubjectReader $trail, private SettingsService $settings) {}
+    public function __construct(private SealListStore $store, private AuditLogger $audit, private AuditSubjectReader $trail) {}
 
     /** @return array<string, string> name => hash of every list we wrote, the oldest first */
     public function written(): array
@@ -89,7 +88,7 @@ final readonly class SealLists
         $text = implode('', array_map(static fn (string $id, string $line): string => "{$id} {$line}\n", array_keys($lines), $lines));
         $name = $begun->utc()->format('Y-m-d-His').'-'.strtolower(Str::random(8)).'.txt';
         $path = self::FOLDER.'/'.$name;
-        $until = $begun->addYears($this->settings->int('retention.audit_logs.years'));
+        $until = $this->trail->keptUntil($begun);
         try {
             DB::transaction(function () use ($lines, $text, $name, $path, $until): void {
                 // The log knows subjects with a row only: the last version of the list stands for it.

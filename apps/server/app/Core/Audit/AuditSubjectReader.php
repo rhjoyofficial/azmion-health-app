@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Audit;
 
 use App\Core\Audit\Models\AuditLog;
+use App\Core\Settings\SettingsService;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\LazyCollection;
@@ -16,6 +17,8 @@ use Illuminate\Support\LazyCollection;
 final class AuditSubjectReader
 {
     private const int AT_ONCE = 500;
+
+    public function __construct(private readonly SettingsService $settings) {}
 
     /** @return list<array<string, mixed>> what these rows wrote ("after"), the oldest first */
     public function written(string $subjectType, string $action): array
@@ -31,6 +34,12 @@ final class AuditSubjectReader
             ->orderByDesc('occurred_at')->orderByDesc('id')->limit(1)->value('after');
 
         return $after === null ? null : (array) json_decode((string) $after, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /** The day on which a row of this day may go. What is kept outside as its proof lives as long. */
+    public function keptUntil(CarbonImmutable $day): CarbonImmutable
+    {
+        return $day->addYears($this->settings->int('retention.audit_logs.years'));
     }
 
     /** @return LazyCollection<int, array{id: string, at: CarbonImmutable}> the subject and the moment of every such row since then, the oldest first */
