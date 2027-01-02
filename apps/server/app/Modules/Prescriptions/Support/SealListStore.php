@@ -31,7 +31,8 @@ final readonly class SealListStore
     }
 
     /**
-     * Writes a new file, reads it back, and where the disk has a lock tries to take it away again: that must be refused.
+     * Writes a new file, reads it back, and where the disk has a lock tries to take it away again: that must be refused, and the store must say
+     * that the lock is the reason.
      *
      * @throws RuntimeException it does not lie there as it should
      */
@@ -51,7 +52,7 @@ final readonly class SealListStore
             throw new RuntimeException('the disk did not give the list back');
         }
         if (isset($client, $bucket)) {
-            $this->mustStay($client, $bucket, $path, $version);
+            $this->mustStay($client, $bucket, $path, $version, $until);
         }
     }
 
@@ -79,9 +80,8 @@ final readonly class SealListStore
                 return null;
             }
             $words = 'the last list is not locked';
-            $lock = $client->getObjectRetention(['Bucket' => $bucket, 'Key' => $last])->get('Retention');
 
-            return ($lock['Mode'] ?? null) === self::MODE && CarbonImmutable::parse((string) ($lock['RetainUntilDate'] ?? 'yesterday'))->greaterThan($now) ? null : $words;
+            return $this->lockedUntil($client, ['Bucket' => $bucket, 'Key' => $last])?->greaterThan($now) === true ? null : $words;
         } catch (S3Exception $no) {
             return match ($no->getStatusCode()) {
                 null => 'the store does not answer',
@@ -92,20 +92,41 @@ final readonly class SealListStore
     }
 
     /** Only the deletion of this very version is a test: without its number a store with a lock hides the file and keeps it. */
-    private function mustStay(S3Client $client, string $bucket, string $path, mixed $version): void
+    private function mustStay(S3Client $client, string $bucket, string $path, mixed $version, CarbonImmutable $until): void
     {
         if (! is_string($version) || $version === '') {
             throw new ListNotLocked('the store keeps no versions, so it cannot lock');
         }
+        $list = ['Bucket' => $bucket, 'Key' => $path, 'VersionId' => $version];
         try {
-            $client->deleteObject(['Bucket' => $bucket, 'Key' => $path, 'VersionId' => $version]);
+            $client->deleteObject($list);
+            throw new ListNotLocked('the store let the list go');
         } catch (S3Exception $no) {
-            if ($no->getStatusCode() === 403) {
-                return;
+            if ($no->getStatusCode() !== 403) {
+                throw $no;
             }
-            throw $no;
         }
-        throw new ListNotLocked('the store let the list go');
+        // A key that may delete nothing at all gets the same refusal.
+        try {
+            $locked = $this->lockedUntil($client, $list);
+        } catch (S3Exception $no) {
+            throw new ListNotLocked('the store does not say that the list is locked', previous: $no);
+        }
+        if ($locked === null || $locked->lessThan($until->startOfSecond())) {
+            throw new ListNotLocked('the store did not keep the day of the lock');
+        }
+    }
+
+    /**
+     * The day until which nobody can take this away, or null when somebody could.
+     *
+     * @param  array{Bucket: string, Key: string, VersionId?: string}  $list
+     */
+    private function lockedUntil(S3Client $client, array $list): ?CarbonImmutable
+    {
+        $lock = $client->getObjectRetention($list)->get('Retention');
+
+        return ($lock['Mode'] ?? null) === self::MODE && isset($lock['RetainUntilDate']) ? CarbonImmutable::parse((string) $lock['RetainUntilDate']) : null;
     }
 
     /** @return array{0: S3Client, 1: string} */
