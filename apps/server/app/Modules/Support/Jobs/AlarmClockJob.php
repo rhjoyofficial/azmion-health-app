@@ -58,11 +58,12 @@ final class AlarmClockJob implements ShouldQueue
 
     private function unseen(OpenSupportTask $tasks, OpenHours $hours, Clock $clock): void
     {
-        $due = $hours->isOpen() ? $clock->now()->addMinutes(self::DUE_MINUTES) : $hours->nextStart();
+        $now = $clock->now();
+        $due = $hours->isOpen($now) ? $now->addMinutes(self::DUE_MINUTES) : $hours->nextStart($now);
         foreach ([SupportThread::class, Complaint::class, ContactMessage::class] as $model) {
             $table = (new $model)->getTable();
             $type = SeeAlarm::type(new $model);
-            $ids = $model::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->where('urgent_at', '<=', $clock->now()->subMinutes(StaffAlarm::AGAIN_AFTER_MINUTES))
+            $ids = $model::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->where('urgent_at', '<=', $now->subMinutes(StaffAlarm::AGAIN_AFTER_MINUTES))
                 ->whereNotExists(fn ($task) => $task->selectRaw('1')->from('support_tasks')->whereColumn('source_id', "{$table}.id")
                     ->where('source_type', $type)->where('kind', TaskKind::DangerMessage->value)->whereIn('status', ['open', 'in_progress']))
                 ->orderBy('urgent_at')->limit(self::AT_ONCE)->pluck('id');
