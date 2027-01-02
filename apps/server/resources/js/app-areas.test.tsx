@@ -116,7 +116,8 @@ it('patient, website, console, staff in two languages, patient', async () => {
 
     await import('./app');
     await inMenu('nav.patient.account');
-    expect.soft(asked()).toEqual(['bn,patient']);
+    // The home of a patient has a shorter list of words than the pages behind it (WP-26).
+    expect.soft(asked()).toEqual(['bn,patient_home']);
 
     router.visit('/bn/faq');
     await screen.findByRole(
@@ -124,7 +125,7 @@ it('patient, website, console, staff in two languages, patient', async () => {
         { level: 1, name: siteContentProps('bn').faq.seo.title },
         { timeout: 20_000 },
     );
-    expect.soft(asked()).toEqual(['bn,patient', 'bn,site']);
+    expect.soft(asked()).toEqual(['bn,patient_home', 'bn,site']);
 
     router.visit('/console');
     await inMenu('nav.console.today');
