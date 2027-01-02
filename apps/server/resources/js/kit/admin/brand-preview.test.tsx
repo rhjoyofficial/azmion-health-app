@@ -28,9 +28,9 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 { locale: look.locale },
             );
 
-            expect(screen.getAllByText('Dorodi').length).toBeGreaterThanOrEqual(
-                4,
-            );
+            expect(
+                screen.getAllByRole('img', { name: 'Dorodi' }).length,
+            ).toBeGreaterThanOrEqual(4);
             expect(screen.getAllByText('01334000000').length).toBeGreaterThan(
                 0,
             );
@@ -59,9 +59,11 @@ describe('brand preview', () => {
                 '--color-surface-primary',
             ),
         ).toBe('');
-        expect(
-            screen.getAllByRole('img', { name: 'Dorodi' })[0],
-        ).toHaveAttribute('src', '/brand/logo/f1');
+        expect(scope.querySelector('img')).toHaveAttribute(
+            'src',
+            '/brand/logo/f1',
+        );
+        expect(screen.getAllByText('Dorodi')).toHaveLength(4);
     });
 
     it('only custom properties pass into the container style', () => {

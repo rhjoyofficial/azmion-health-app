@@ -77,17 +77,21 @@ async function shoot(name: string): Promise<void> {
     await kitCommands.writeEvidence(name, png, 'base64');
 }
 
+/** The pictures a person sees: the logo for the other colours is there too, hidden and not fetched. */
+const seenImages = () =>
+    [...document.images].filter((image) => image.getClientRects().length > 0);
+
 /** Every image on the page has loaded a real picture (a broken logo has naturalWidth 0). */
 async function expectImagesLoaded(): Promise<void> {
     await expect
         .poll(() =>
-            [...document.images].map((image) => ({
+            seenImages().map((image) => ({
                 src: image.getAttribute('src'),
                 loaded: image.complete && image.naturalWidth > 0,
             })),
         )
         .toEqual(
-            [...document.images].map((image) => ({
+            seenImages().map((image) => ({
                 src: image.getAttribute('src'),
                 loaded: true,
             })),

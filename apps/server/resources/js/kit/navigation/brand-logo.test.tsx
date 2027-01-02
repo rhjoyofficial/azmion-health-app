@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { BrandLogo } from './brand-logo';
 
 const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
@@ -29,7 +29,7 @@ describe('the logo of the brand kit', () => {
             '/brand/dorodi-logo-horizontal-color.svg',
         );
         expect(container.textContent).toBe('');
-        expect(screen.getAllByAltText('দরদী').length).toBeGreaterThan(0);
+        expect(screen.getByRole('img', { name: 'দরদী' })).toBeVisible();
     });
 
     it('shows the English drawing for the English name', () => {
@@ -64,7 +64,7 @@ describe('the logo of the brand kit', () => {
             MARK,
             '/brand/dorodi-symbol-white.svg',
         ]);
-        expect(screen.getAllByAltText('Dorodi')).toHaveLength(2);
+        expect(screen.getByRole('img', { name: 'Dorodi' })).toBeVisible();
     });
 
     it('shows a logo that an admin uploaded beside the typed name', () => {
