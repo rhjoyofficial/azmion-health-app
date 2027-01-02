@@ -119,7 +119,7 @@ it('finds EICAR behind the most layers that our own look at a PDF lets in, and t
     $stream = fopen('php://memory', 'w+b');
     fwrite($stream, $packed($often, str_repeat('/FlateDecode ', 1000)));
     rewind($stream);
-    expect(fn () => PdfActiveContent::check($stream))->toThrow(FileRefused::class);
+    expect(PdfActiveContent::check($stream))->toBeInstanceOf(FileRefused::class);
 });
 
 it('reads an honest scan of twenty pages to the end', function (): void {

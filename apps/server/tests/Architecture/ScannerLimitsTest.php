@@ -12,7 +12,7 @@ use App\Core\Files\PdfActiveContent;
 /** @return array<string, string> */
 function scannerLimits(): array
 {
-    $file = base_path('../../infra/local/scanner/clamd.conf');
+    $file = dirname(__DIR__, 4).'/infra/local/scanner/clamd.conf';
     expect(is_file($file))->toBeTrue("{$file} is not there: compose.yaml mounts it for the tests");
     preg_match_all('~^([A-Z]\w+) (.+)$~m', (string) file_get_contents($file), $lines);
 
@@ -32,10 +32,11 @@ test('what goes past a limit is reported, and every limit is written out', funct
 
 test('the largest upload fits, and the scanner gives up before our client does', function (): void {
     $limits = scannerLimits();
-    $largest = max(array_map(fn (string $key): int => (int) collect(require database_path('data/settings-catalogue.php'))->firstWhere('key', $key)['max'],
+    preg_match("~'answer_seconds' => (\\d+)~", (string) file_get_contents(dirname(__DIR__, 2).'/config/core.php'), $waits);
+    $largest = max(array_map(fn (string $key): int => (int) collect(require dirname(__DIR__, 2).'/database/data/settings-catalogue.php')->firstWhere('key', $key)['max'],
         ['vault.pdf_original_max_mb', 'doctors.document_max_mb', 'intake.voice_note.max_mb']));
 
     expect((int) $limits['StreamMaxLength'])->toBeGreaterThan($largest)
         ->and((int) $limits['MaxScanSize'] * 1048576)->toBeGreaterThan(2 * PdfActiveContent::TOTAL_CAP_BYTES)
-        ->and((int) $limits['MaxScanTime'])->toBeLessThan(config()->integer('core.scanner.answer_seconds') * 1000);
+        ->and((int) $limits['MaxScanTime'])->toBeLessThan((int) $waits[1] * 1000);
 });
