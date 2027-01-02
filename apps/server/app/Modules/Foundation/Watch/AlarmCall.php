@@ -67,7 +67,7 @@ final readonly class AlarmCall
     /** @return array{service: string, time: string} the name of the service in this language, and since when it is red */
     public static function values(string $service, CarbonInterface $since, string $locale, DigitStyle $digits): array
     {
-        return ['service' => (string) __("admin_system.service.{$service}", [], $locale), 'time' => DateFormat::dateTime($since, $digits)];
+        return ['service' => (string) __("admin_system.service.{$service}", locale: $locale), 'time' => DateFormat::dateTime($since, $digits)];
     }
 
     private function admin(ServiceAlarm $alarm, AlarmNews $news, User $admin, string $once): bool

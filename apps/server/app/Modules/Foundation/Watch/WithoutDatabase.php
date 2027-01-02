@@ -93,7 +93,7 @@ final readonly class WithoutDatabase
     public function fill(SettingsService $settings): void
     {
         $locale = $settings->enum('lang.staff_default');
-        $words = fn (string $which): string => str_replace('{brand}', BrandTheme::for(Request::create('/'))->name($locale), (string) __("admin_system.database_red.{$which}", [], $locale));
+        $words = fn (string $which): string => str_replace('{brand}', BrandTheme::for(Request::create('/'))->name($locale), (string) __("admin_system.database_red.{$which}", locale: $locale));
         $mails = [];
         foreach (SecurityNotices::activeAdmins() as $admin) {
             $service = $admin->email === null ? null : $this->mail->serviceFor($admin->id);
