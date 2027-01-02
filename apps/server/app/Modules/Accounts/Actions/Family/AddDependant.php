@@ -19,6 +19,7 @@ use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\Relationship;
+use App\Modules\Accounts\Support\RelationshipAges;
 use App\Modules\Accounts\Support\Scope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ final class AddDependant
         private readonly ConsentRows $consent,
         private readonly RecordConsent $record,
         private readonly FamilySight $sight,
+        private readonly RelationshipAges $ages,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -68,7 +70,7 @@ final class AddDependant
         // One id for every attempt: a request acts for one person only, so a retry must not make another one (review L2).
         $personId = (string) Str::uuid7();
 
-        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale, $codeId, $seenBy): array {
+        return DB::transaction(function () use ($actor, $groupId, $birth, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale, $codeId, $seenBy): array {
             $texts = $this->consent->held($shownLocale, ...ConsentStatus::SIGN_UP_KEYS, ...($needsDeclaration ? [self::DECLARATION] : []));
             $documents = $texts->except(self::DECLARATION);
             $this->consent->assertTicked($documents, $ticks, $versions);
@@ -84,6 +86,11 @@ final class AddDependant
             $this->families->lock($groupId);
             // Read again under the lock: the actor may have been removed while this request waited for it.
             $this->families->manager($actor, $groupId);
+
+            $holder = (string) FamilyMember::query()->where('family_group_id', $groupId)->where('member_role', 'holder')->whereNull('left_at')->value('person_id');
+            if (! in_array($relationship, $this->ages->allowed($birth, $holder), true)) {
+                throw new AccountsProblem('relationship_age', 422, 'relationship');
+            }
 
             $named = $declaration === null ? null : FamilySight::assertShown($this->sight->others($actor, $groupId), $seenBy, 'declaration');
 

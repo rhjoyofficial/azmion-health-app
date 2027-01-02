@@ -4,6 +4,7 @@ import type {
     AccountConsentText,
     AreaChoices,
     FamilyName,
+    Relationship,
 } from './accounts-pages';
 import type {
     BookingDoctorsPage,
@@ -86,6 +87,8 @@ export type HelpPageProps = {
     family: {
         person: TypedPerson;
         holder: string;
+        /** What the person can be to the holder, by the ages of the two. */
+        relationships: Relationship[];
         declaration: AccountConsentText | null;
         /** The other adults of that family, who will see the person too. */
         seenBy: FamilyName[];

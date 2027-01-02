@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
 /** The texts a health worker's page shows to the patient beside them, in the language of that patient and not of the page (plan-WP-24 decision 27). */
 final readonly class HelpedTexts
 {
-    public function __construct(private ConsentStatus $consent, private ConsentRows $rows, private BirthDate $birthDate, private FamilyLists $families, private FamilySight $sight) {}
+    public function __construct(private ConsentStatus $consent, private ConsentRows $rows, private BirthDate $birthDate, private FamilyLists $families, private FamilySight $sight, private RelationshipAges $ages) {}
 
     /** @return list<array{key: string, version: int, locale: string, required: bool, title: string, body: list<string>, isDraft: bool}> the two of a sign-up, the required one first */
     public function ofSignUp(string $locale): array
@@ -29,6 +29,12 @@ final readonly class HelpedTexts
         return $this->birthDate->hasOwnAccountAge(CarbonImmutable::parse($birthDate, 'UTC'))
             ? ConsentPages::documents($this->rows->held($locale, AddDependant::DECLARATION))[0]
             : null;
+    }
+
+    /** @return list<string> what the person can be to the holder by the ages of the two; the worker never reads how old the holder is */
+    public function relationships(string $holderPersonId, string $birthDate): array
+    {
+        return array_map(fn (Relationship $one): string => $one->value, $this->ages->allowed(CarbonImmutable::parse($birthDate, 'UTC'), $holderPersonId));
     }
 
     /** @return list<array{id: string, name: string}> the other adults in the family of the holder of the number, who will see a dependant too */

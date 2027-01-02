@@ -27,7 +27,6 @@ import { Select } from '@/kit/forms/select';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
-import type { Relationship } from '@/types/accounts-pages';
 import type { HelpPageProps, TypedPerson } from '@/types/assist-pages';
 
 export const CODE_LENGTH = 6;
@@ -85,18 +84,6 @@ export function fieldsShown(step: HelpPageProps['step'], typesIn: boolean) {
               family: ['relationship', 'declaration'],
           }[step];
 }
-
-const relationships: Relationship[] = [
-    'son',
-    'daughter',
-    'father',
-    'mother',
-    'grandparent',
-    'grandchild',
-    'spouse',
-    'sibling',
-    'other',
-];
 
 /** Who the patient is, typed by the worker. */
 export function PersonForm({
@@ -365,7 +352,7 @@ export function JoinFamily({
                         onChange={(event) =>
                             setRelationship(event.target.value)
                         }
-                        options={relationships.map((value) => ({
+                        options={family.relationships.map((value) => ({
                             value,
                             label: t(`accounts.relationship.${value}`),
                         }))}
