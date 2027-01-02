@@ -85,12 +85,10 @@ export function NumberMoveCard({ move }: { move: NumberMoveProps | null }) {
                 icon={ShieldQuestion}
                 title={t('accounts.number_move.ask_title')}
                 description={[
-                    'accounts.number_move.effect_stopped',
-                    'accounts.number_move.effect_support',
-                    'accounts.number_move.effect_open',
-                ]
-                    .map((key) => t(key))
-                    .join(' ')}
+                    t('accounts.number_move.effect_stopped'),
+                    t('accounts.number_move.effect_support'),
+                    t('accounts.number_move.effect_open'),
+                ].join(' ')}
                 confirmLabel={t('accounts.number_move.ask_stop')}
                 cancelLabel={t('accounts.number_move.ask_back')}
                 busy={busy}
