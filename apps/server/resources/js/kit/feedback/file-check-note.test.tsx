@@ -151,6 +151,63 @@ it('gives a reviewer no way to open a file that is being checked or was refused'
     expect(renew).toHaveBeenCalledOnce();
 });
 
+it.each([
+    ['waiting', 'doctors_admin.file.not_yet_checked'],
+    ['refused', 'doctors_admin.file.can_not_accept'],
+    ['unchecked', 'doctors_admin.file.can_not_accept'],
+] as const)(
+    'tells the reviewer beside the choice why a document can not be accepted: %s',
+    (check, words) => {
+        for (const locale of ['bn', 'en'] as const) {
+            const { unmount } = renderKit(
+                <CredentialRow
+                    credential={sampleCredential({
+                        files: [
+                            sampleFile({ isOpened: true }),
+                            sampleFile({
+                                link: null,
+                                askLink: null,
+                                isOpened: false,
+                                check,
+                            }),
+                        ],
+                    })}
+                    onRenew={vi.fn()}
+                >
+                    <p>Accept</p>
+                </CredentialRow>,
+                { locale },
+            );
+
+            expect(screen.getByText(w(locale, words))).toBeVisible();
+            // Nobody can open it, so nobody is asked to.
+            expect(
+                screen.queryByText(
+                    w(locale, 'doctors_admin.file.not_all_opened'),
+                ),
+            ).toBeNull();
+            unmount();
+        }
+    },
+);
+
+it('says nothing of it where there is nothing to decide', () => {
+    renderKit(
+        <CredentialRow
+            credential={sampleCredential({
+                files: [
+                    sampleFile({ link: null, askLink: null, check: 'refused' }),
+                ],
+            })}
+            onRenew={vi.fn()}
+        />,
+    );
+
+    expect(
+        screen.queryByText(w('en', 'doctors_admin.file.can_not_accept')),
+    ).toBeNull();
+});
+
 it('has the player of a recording as soon as a look brings an address', async () => {
     renderKit(
         <Recording
