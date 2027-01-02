@@ -102,6 +102,10 @@ final class ListQuery
      */
     public function cursor(Builder $query): Paginated
     {
+        if (($query->getQuery()->orders ?? []) !== []) {
+            throw new LogicException('A list walked by cursor is sorted here alone: the cursor does not hold an order given before. Use defaultSort().');
+        }
+
         [$column, $descending, $sortText] = $this->readSort();
         $limit = $this->readLimit();
         $cursor = $this->readCursor($sortText);
