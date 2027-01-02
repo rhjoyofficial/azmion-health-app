@@ -118,6 +118,8 @@ it('says it of a recording, to the doctor and to the patient, and the app gets t
     app('auth')->forgetGuards();
     $path = "/api/v1/bookings/{$booking->id}/voice-notes/{$note->id}";
     $this->getJson($path, $app)->assertOk()->assertJsonPath('data.check', $state);
+    app()->forgetScopedInstances();
+    app('auth')->forgetGuards();
     $this->getJson("{$path}/sound", $app)->assertStatus(409);
 })->with(['waiting', 'refused', 'unchecked']);
 
