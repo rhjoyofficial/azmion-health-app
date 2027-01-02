@@ -25,13 +25,13 @@ final class ScanWaitingFilesJob implements ShouldBeUnique, ShouldQueue
 
     public int $timeout = self::SECONDS + FileScans::MOST_SECONDS;
 
-    public function __construct(public readonly int $most = 200)
+    public function __construct(public readonly int $batch = 200)
     {
         $this->onQueue(QueueName::Scans->value);
     }
 
     public function handle(FileScans $scans): void
     {
-        $scans->lookAtWaiting($this->most, self::SECONDS);
+        $scans->lookAtWaiting($this->batch, self::SECONDS);
     }
 }

@@ -43,7 +43,7 @@ final class EndRefusedFilesJob implements ShouldQueue
             try {
                 DB::transaction(function () use ($row, $held, $isFree, $files): void {
                     // A hold of this very second waits for these rows, or is seen here.
-                    $held->lock(array_values(array_filter([$row->owner_person_id])), array_values(array_filter([$row->uploaded_by])));
+                    $held->lock($row->owner_person_id === null ? [] : [$row->owner_person_id], $row->uploaded_by === null ? [] : [$row->uploaded_by]);
                     $file = StoredFile::query()->whereKey($row->id)->whereNull('deleted_at')->whereRaw($isFree)->lockForUpdate()->first();
                     if ($file !== null) {
                         $files->delete($file, 'stopped by the scanner');
