@@ -24,6 +24,15 @@ final class AuditSubjectReader
             ->map(static fn (mixed $after): array => (array) json_decode((string) $after, true, flags: JSON_THROW_ON_ERROR))->all());
     }
 
+    /** @return array<string, mixed>|null what the newest of these rows wrote, null when there is none */
+    public function lastWritten(string $subjectType, string $action): ?array
+    {
+        $after = AuditLog::query()->toBase()->where('subject_type', $subjectType)->where('action', $action)
+            ->orderByDesc('occurred_at')->orderByDesc('id')->limit(1)->value('after');
+
+        return $after === null ? null : (array) json_decode((string) $after, true, flags: JSON_THROW_ON_ERROR);
+    }
+
     /** @return LazyCollection<int, array{id: string, at: CarbonImmutable}> the subject and the moment of every such row since then, the oldest first */
     public function subjects(string $subjectType, string $action, ?DateTimeInterface $since = null): LazyCollection
     {
