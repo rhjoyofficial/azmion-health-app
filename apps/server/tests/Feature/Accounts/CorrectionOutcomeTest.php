@@ -94,7 +94,7 @@ it('writes nothing on an erased person', function (): void {
     DB::table('persons')->where('id', $person->id)->update(['erased_at' => $this->clock->now()->format('Y-m-d H:i:s.uP')]);
     $version = PeopleFixtures::version($person);
 
-    $code = AccessFixtures::problem(fn () => DB::transaction(fn () => app(ApplyCorrection::class)->handle($request, ['display_name' => 'Back Again'], $version)));
+    $code = AccessFixtures::problem(fn () => DB::transaction(fn () => app(ApplyCorrection::class)->handle($user, $request, ['display_name' => 'Back Again'], $version)));
 
     expect($code)->toBe('field_not_allowed')->and($person->refresh()->display_name)->not->toBe('Back Again');
 });

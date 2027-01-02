@@ -356,6 +356,19 @@ describe('a number that has an account', function (): void {
             ->assertSessionHasNoErrors();
     })->with(['01/01', '12/04', '31/12']);
 
+    it('answers one birth date for each code: another date takes another code from the phone of the holder', function (): void {
+        Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Amena Khatun', 'birth_date' => '01/05/1991'])));
+        $code = (string) FlowsFixtures::code($this->phone);
+        expect(Help::page()['family']['relationships'])->not->toContain('mother');
+
+        Help::send('patients', Help::typed(['name' => 'Amena Khatun', 'birth_date' => '01/05/1989']));
+        expect(Help::page()['family'])->toBeNull();
+        Help::send('patients/family', ['relationship' => 'mother', 'declaration' => true]);
+        Help::send('patients/verify', Help::agreed($code));
+
+        expect(Help::page()['family'])->toBeNull()->and(Person::query()->where('display_name', 'Amena Khatun')->exists())->toBeFalse();
+    });
+
     it('names the other adults of that family before the word of a grown-up', function (): void {
         $wife = PeopleFixtures::adult(PeopleFixtures::group($this->own), PeopleFixtures::patient('Salma Uddin')[1]);
         Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Amena Khatun', 'birth_date' => '01/05/1950'])));

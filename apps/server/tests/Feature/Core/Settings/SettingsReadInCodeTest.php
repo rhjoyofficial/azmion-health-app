@@ -94,7 +94,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-26 part 26h: a call reads ai.indicator and low_data.video_off_by_default: two less. What nothing reads is off the page
 // (SettingsWithoutEffect, SettingsOnThePageTest).
 // plan-WP-25, 25h: the lists of seals are locked as long as the audit log is kept: one less.
-const SETTINGS_NOT_READ_YET_MAX = 85;
+// plan-WP-26, the walks with a real login: rate_limits.birth_date_tries is read at run time by name: one more.
+const SETTINGS_NOT_READ_YET_MAX = 86;
 
 const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
@@ -149,6 +150,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.emergency_access',
     // plan-WP-14: earning (14b) reads the first one.
     'rate_limits.coupon_check',
+    // plan-WP-26, the walks with a real login: read at run time by name.
+    'rate_limits.birth_date_tries',
 ];
 
 /**

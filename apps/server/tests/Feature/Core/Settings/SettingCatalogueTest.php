@@ -239,6 +239,7 @@ const CATALOGUE_NEW_LIMITERS = [
     'invites' => 'plan-WP-08 decisions 14 and 41: invitations per inviter',
     'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
     'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
+    'birth_date_tries' => 'plan-WP-26, the walks with a real login: new birth dates of one person per login, so nobody finds the birth date of a holder by trying relations',
     'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
     'upload_pages' => 'plan-WP-18 decision 47: pages sent per user, apart from the uploads that are opened',
     'vault_values' => 'plan-WP-18 decisions 26 and 47: values typed per user',
@@ -304,6 +305,8 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.invites' => [10, 1440],
     'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
     'rate_limits.nid_save' => [3, 1440],
+    // plan-WP-26, the walks with a real login.
+    'rate_limits.birth_date_tries' => [5, 1440],
     'rate_limits.patient_lookup' => [30, 60],
     // plan-WP-18 decision 48.
     'rate_limits.upload_pages' => [300, 60],
@@ -756,7 +759,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(420)
+        ->and(count(catalogueRows()))->toBe(421)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).

@@ -85,6 +85,7 @@ it('registers all 35 limiters (spec/03 8.3, media, the three of the website, the
     'site_video (pieces of a video, per IP; plan-WP-10 decision 24a)' => ['site_video', [[240, 60]]],
     // plan-WP-08 decision 41: per inviter, per account and per staff user (the caller key).
     'invites (per inviter; plan-WP-08)' => ['invites', [[10, 86400]]],
+    'birth_date_tries (no route carries it, AccountsProblem birth_date_limit answers; plan-WP-26)' => ['birth_date_tries', [[5, 86400]]],
     'nid_save (per account; plan-WP-08)' => ['nid_save', [[3, 86400]]],
     'patient_lookup (per staff user; plan-WP-08)' => ['patient_lookup', [[30, 3600]]],
     // plan-WP-18 decision 47: pages sent and pictures opened, per user.
@@ -151,13 +152,13 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 44 limiters of the settings catalogue', function (): void {
+it('names exactly the 45 limiters of the settings catalogue', function (): void {
     // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
     // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
     // the three of plan-WP-23 decision 25, otp_number_day, support_write, support_number and contact of plan-WP-15 decisions 6 and 41, the five of the calls (plan-WP-16 step 1), and
     // qr_check_number of plan-WP-17 decision 35, vault_values of plan-WP-18 decision 47 and coupon_check of plan-WP-14 decision 8, service_orders and partner_actions of plan-WP-22,
-    // and emergency_access of plan-WP-19 decision 22.
-    expect(RateLimits::LIMITERS)->toHaveCount(44)
+    // emergency_access of plan-WP-19 decision 22, and birth_date_tries of plan-WP-26.
+    expect(RateLimits::LIMITERS)->toHaveCount(45)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 
