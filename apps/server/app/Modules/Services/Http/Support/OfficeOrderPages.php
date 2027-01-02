@@ -19,6 +19,7 @@ use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use App\Modules\Services\Models\ServiceOrderItem;
 use App\Modules\Services\Support\AnswerTime;
+use App\Modules\Services\Support\MoneyOfOrders;
 use App\Modules\Services\Support\OfficeOfOrders;
 use App\Modules\Vault\Actions\Reports\WithdrawLabReport;
 use App\Modules\Vault\Support\LabReports;
@@ -41,6 +42,7 @@ final class OfficeOrderPages
 
     public function __construct(
         private readonly AnswerTime $answer,
+        private readonly MoneyOfOrders $moneyBack,
         private readonly StopOrder $stop,
         private readonly TwoPeople $people,
         private readonly WhoToCall $calls,
@@ -67,9 +69,11 @@ final class OfficeOrderPages
             ...($sees ? ['kind' => 'kind'] : []),
         ];
 
+        $page = ListQuery::from($request)->filters($filters)->defaultSort('-created_at')->cursor(ServiceOrder::query()->with('partner'));
+        $money = $this->moneyBack->of($page->data);
+
         return [
-            'orders' => ListQuery::from($request)->filters($filters)->defaultSort('-created_at')->cursor(ServiceOrder::query()->with('partner'))
-                ->through(fn (ServiceOrder $order): array => [...$this->row($order, $sees), 'url' => self::LIST."/{$order->id}"])->toArray(),
+            'orders' => $page->through(fn (ServiceOrder $order): array => [...$this->row($order, $sees, $money[$order->id]), 'url' => self::LIST."/{$order->id}"])->toArray(),
             'late' => $this->answer->late()->count(),
             'toCall' => ServiceOrder::query()->whereNotNull('call_due_at')->count(),
             'seesOrders' => $sees,
@@ -86,7 +90,7 @@ final class OfficeOrderPages
         $isOpen = in_array($order->status, SetPartnerStatus::OPEN, true);
 
         return [
-            'order' => $this->row($order, $sees),
+            'order' => $this->row($order, $sees, $this->moneyBack->of([$order])[$order->id]),
             'partner' => ['name' => (string) $order->partner?->name, 'phone' => $order->partner?->phone, 'url' => $sees ? OfficePartnerPages::LIST."/{$order->partner_id}" : null],
             'money' => self::money($order),
             'details' => $sees ? $this->details($order, $url) : null,
@@ -109,13 +113,13 @@ final class OfficeOrderPages
     }
 
     /** @return array<string, mixed> OfficeOrderFacts */
-    private function row(ServiceOrder $order, bool $sees): array
+    private function row(ServiceOrder $order, bool $sees, ?string $moneyBack): array
     {
         return [
             'id' => $order->id, 'number' => $order->number, 'kind' => $sees ? $order->kind : null, 'partner' => (string) $order->partner?->name, 'status' => $order->status,
             'isPaid' => $order->checkout_id !== null, 'isCallDue' => $order->call_due_at !== null, 'isLate' => $this->answer->isLate($order), 'answerBy' => self::at($this->answer->endsAt($order)),
             'orderedAt' => self::at($order->created_at), 'totalTaka' => $order->priced_at === null ? null : $order->total_taka,
-            'moneyBack' => $order->refund_bp === null || $order->refund_bp === 0 ? null : ($order->refund_settled_at === null ? 'on_its_way' : 'sent'),
+            'moneyBack' => $moneyBack,
         ];
     }
 
