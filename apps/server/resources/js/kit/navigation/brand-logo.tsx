@@ -68,17 +68,18 @@ function KitDrawing({
     className: string;
     lazy?: boolean;
 }) {
-    const same = { alt: '', width, height };
+    const same = { width, height };
     const look = cn('w-auto max-w-none shrink-0', className);
 
     if (tone === 'light') {
-        return <img {...same} src={white} className={look} />;
+        return <img {...same} alt="" src={white} className={look} />;
     }
 
     return (
         <>
             <img
                 {...same}
+                alt=""
                 src={color}
                 loading={lazy ? 'lazy' : undefined}
                 className={cn(look, 'dark:hidden')}
@@ -86,6 +87,7 @@ function KitDrawing({
             {/* Not seen by day, so not fetched by day. */}
             <img
                 {...same}
+                alt=""
                 src={white}
                 loading="lazy"
                 className={cn(look, 'hidden dark:block')}

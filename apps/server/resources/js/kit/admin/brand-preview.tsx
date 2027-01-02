@@ -85,7 +85,7 @@ export function BrandPreview({
                 </div>
             </Place>
             <Place label={t('admin_brand.preview.website')}>
-                <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-primary p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-primary p-4">
                     <div className="flex items-center gap-2">
                         {/* A light tile: the logo in colour belongs on white ground. */}
                         <span className="flex rounded-md bg-surface-card p-1">
@@ -98,7 +98,7 @@ export function BrandPreview({
                 </div>
             </Place>
             <Place label={t('admin_brand.preview.prescription')}>
-                <div className="flex items-center justify-between gap-3 rounded-lg border-t-4 border-border-default bg-surface-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-t-4 border-border-default bg-surface-card p-4">
                     <div className="flex items-center gap-2">{logo}</div>
                     <span className="text-small text-text-secondary">
                         {t('admin_brand.preview.support', {
