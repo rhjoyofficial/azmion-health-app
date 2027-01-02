@@ -277,6 +277,8 @@ return [
         'support_tasks.done_by', 'support_threads.assigned_to', 'support_threads.urgent_seen_by', 'token_earn_rules.created_by', 'user_roles.granted_by',
         'user_two_factor.enrol_opened_by', 'vault_items.uploaded_by', 'wallet_adjustments.agreed_by', 'wallet_adjustments.made_by',
         'withdrawal_requests.decided_by',
+        // Which admin has seen an alarm of the watch, and whom it told: work of our own people, gone with the alarm after its days.
+        'service_alarm_notices.user_id', 'service_alarms.seen_by',
     ],
 
     'identifying_columns' => [

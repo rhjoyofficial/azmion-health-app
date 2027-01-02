@@ -12,6 +12,7 @@ use App\Core\DataRights\Retention\RetentionStage;
 use App\Core\DataRights\Retention\RetentionSwept;
 use App\Core\DataRights\Retention\RetentionTerm;
 use App\Core\People\Contracts\HeldPeople;
+use Illuminate\Support\Facades\DB;
 
 /** What the minute check of the services wrote. Every night a thirtieth of the table goes, so it has no brake; it leads to nobody. */
 final readonly class OldServiceChecks implements RetentionRule
@@ -55,5 +56,9 @@ final readonly class OldServiceChecks implements RetentionRule
         return $this->rows->sweep($term, $run, $after, $limit);
     }
 
-    public function finish(RetentionTerm $term): void {}
+    /** An alarm that is over stays as long as the looks it was made of; who was told goes with it. */
+    public function finish(RetentionTerm $term): void
+    {
+        DB::table('service_alarms')->where('ended_at', '<', $term->beforeSql())->delete();
+    }
 }

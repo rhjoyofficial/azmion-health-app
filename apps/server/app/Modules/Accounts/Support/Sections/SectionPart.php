@@ -68,7 +68,13 @@ final class SectionPart
         return $at === null ? null : DhakaTime::toDhaka(CarbonImmutable::parse((string) $at))->format('Y-m-d');
     }
 
-    /** A moment as the export writes it (UTC, to the second). */
+    /** A moment in a line, which the person reads: day and time by the clock of Bangladesh, as the pages show it. */
+    public static function time(mixed $at): ?string
+    {
+        return $at === null ? null : DhakaTime::toDhaka(CarbonImmutable::parse((string) $at))->format('Y-m-d H:i');
+    }
+
+    /** A moment as the export writes it into a resource (UTC, to the second). In a line: time(). */
     public static function moment(mixed $at): ?string
     {
         return $at === null ? null : CarbonImmutable::parse((string) $at)->utc()->toIso8601ZuluString();

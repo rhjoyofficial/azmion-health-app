@@ -204,6 +204,11 @@ function VisitCard({ row }: { row: ConsoleBookingRow }) {
                     {t('booking_office.own.waits_body')}
                 </p>
             ) : null}
+            {row.asksAloud ? (
+                <p className="text-body text-text-primary">
+                    {t('booking_office.own.waits_ask')}
+                </p>
+            ) : null}
             {row.cannotComeUrl === null ? null : (
                 <Button
                     asChild

@@ -14,6 +14,7 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\HeldMoney;
 use App\Modules\Booking\Contracts\MoneyBack;
@@ -68,6 +69,7 @@ final class BookingParts
         private readonly BookingRefunds $refunds,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
+        private readonly CallDoor $call,
     ) {}
 
     /** @return array<string, mixed> BookingFacts */
@@ -113,12 +115,15 @@ final class BookingParts
         return $booking->status === 'confirmed' && $booking->slot_id !== null && $this->cannotCome->is($booking->slot_id);
     }
 
-    /** @return array{fullRefundHours: int, lateRefundBp: int, lastHours: int, maxMoves: int} CancelRules */
+    /** @return array{fullRefundHours: int, lateRefundBp: int, lastHours: int, maxMoves: int, line: array{beforeDoctorBp: int, afterDoctorBp: int, noDoctorBp: int}|null} CancelRules */
     public function rules(Booking $booking): array
     {
         $rules = RuleSnapshot::of($booking);
 
-        return ['fullRefundHours' => $rules->fullRefundHours, 'lateRefundBp' => $rules->lateRefundBp, 'lastHours' => $rules->lastHours, 'maxMoves' => $rules->maxMoves];
+        return [
+            'fullRefundHours' => $rules->fullRefundHours, 'lateRefundBp' => $rules->lateRefundBp, 'lastHours' => $rules->lastHours, 'maxMoves' => $rules->maxMoves,
+            'line' => $booking->kind === BookingKind::Instant->value ? ['beforeDoctorBp' => $rules->queueLeaveBp, 'afterDoctorBp' => $rules->queueLeaveAfterDoctorBp, 'noDoctorBp' => $rules->queueTimeoutBp] : null,
+        ];
     }
 
     /** @return array<string, mixed>|null RefundLine, for the side (in `own`) and the office. Never for a reader */
@@ -379,6 +384,18 @@ final class BookingParts
     public function formClosed(User $viewer, string $personId): ?string
     {
         return $this->access->isSide($viewer, $personId) && ! $this->access->opensForm($viewer, $personId) ? Words::get('booking_errors.form_not_agreed') : null;
+    }
+
+    /**
+     * The way into the call, or why this login has none although there is a call: a caregiver may book and not join.
+     *
+     * @return array{callUrl: string|null, callClosed: string|null}
+     */
+    public function callWay(User $viewer, Booking $booking): array
+    {
+        $url = $this->call->forPatient($viewer, $booking->id, $booking->person_id);
+
+        return ['callUrl' => $url, 'callClosed' => $url === null && $this->call->isOpen($booking->id) ? Words::get('booking_errors.call_not_yours') : null];
     }
 
     /** 999 one tap away (BR-10): on the pages that lead to a paid booking. */

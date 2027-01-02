@@ -141,6 +141,7 @@ const urls = {
 
 const waiting: CallState = {
     recording: null,
+    aiListens: false,
     consentTalk: null,
     now: '2027-01-15T07:00:00Z',
     status: 'waiting',
@@ -191,7 +192,7 @@ const refusal = (
 const asked = (url: string) =>
     requestJson.mock.calls.filter(([address]) => address === url);
 
-function open(mode: 'video' | 'audio' = 'video') {
+function open(mode: 'video' | 'audio' = 'video', startsWithPicture = true) {
     const store = new CallRoomStore(
         {
             urls,
@@ -200,6 +201,7 @@ function open(mode: 'video' | 'audio' = 'video') {
                 kbps: 900,
                 reconnectSeconds: 20,
                 maxPeople: 6,
+                startsWithPicture,
             },
             consult: {
                 id: 'c',
@@ -373,6 +375,21 @@ describe('coming in', () => {
             mine: { pictureFault: 'denied', pictureOn: false },
         });
         expect(asked('/tried')).toHaveLength(0);
+    });
+
+    it('begins without the camera for whoever saves data, and opens it at one press', async () => {
+        const store = open('video', false);
+        await store.join();
+        expect(store.snapshot()).toMatchObject({
+            phase: 'inside',
+            mine: { hasSound: true, picture: null, pictureOn: false },
+        });
+
+        await store.setPicture(true);
+        expect(store.snapshot().mine).toMatchObject({
+            pictureOn: true,
+            picture: { id: 'mine' },
+        });
     });
 
     it('never asks for the camera in a call of sound alone', async () => {

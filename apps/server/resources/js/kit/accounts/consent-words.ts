@@ -2,12 +2,17 @@
 // that has no words yet (a new text, a newer server) is shown as it is, so that support can read it.
 import type { Translate } from '@/kit/i18n/i18n';
 
-const TEXT_KEYS: readonly string[] = [
+export const TEXT_KEYS: readonly string[] = [
     'signup_required',
     'signup_optional',
     'family_membership',
     'caregiver_link',
     'dependant_permission',
+    'doctor_onboarding',
+    'invitee_call',
+    'consult_consent',
+    'referral_share',
+    'pharmacy_send',
 ];
 
 const CONTEXTS: readonly string[] = [

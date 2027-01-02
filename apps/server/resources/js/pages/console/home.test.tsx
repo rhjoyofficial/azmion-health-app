@@ -32,6 +32,7 @@ const row = (over: Partial<WorkDayRow>): WorkDayRow => ({
     hasForm: false,
     hasVoice: false,
     waitsForYes: false,
+    asksAloud: false,
     cannotComeUrl: null,
     url: '/console/bookings/b1',
     consultStatus: 'waiting',

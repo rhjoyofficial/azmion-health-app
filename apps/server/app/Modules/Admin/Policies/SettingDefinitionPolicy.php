@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Policies;
 
 use App\Core\Auth\BasePolicy;
 use App\Core\Settings\Models\SettingDefinition;
+use App\Core\Settings\SettingsWithoutEffect;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Gate;
  * - open the history: a holder of settings.edit or admin.settings.read_history for every key (ADM, APR), and a key's
  *   own editor for a key that is not sensitive (ML for 25 of its 27, CE for its one);
  * - listed on AD-32: may see the value or open the history.
+ * Nobody sees, edits or finds a setting that no code reads yet (SettingsWithoutEffect, plan-WP-26 decision 4).
  * A key the user may not see at all answers 404 (a guessed key leaks nothing); a listed key without the asked
  * right answers 403. The list itself is filtered in SQL by listed() with the keys heldKeys() found, once per page.
  */
@@ -87,22 +89,22 @@ final class SettingDefinitionPolicy extends BasePolicy
     /** @param  list<string>  $held */
     public static function edits(array $held, SettingDefinition $definition): bool
     {
-        return in_array($definition->edit_permission, $held, true);
+        return ! SettingsWithoutEffect::has($definition->key) && in_array($definition->edit_permission, $held, true);
     }
 
     /** @param  list<string>  $held */
     public static function seesValue(array $held, SettingDefinition $definition): bool
     {
         return self::edits($held, $definition)
-            || ($definition->step_up_class === 'money' && in_array(self::READ_MONEY, $held, true));
+            || (! SettingsWithoutEffect::has($definition->key) && $definition->step_up_class === 'money' && in_array(self::READ_MONEY, $held, true));
     }
 
     /** @param  list<string>  $held */
     public static function seesHistory(array $held, SettingDefinition $definition): bool
     {
-        return in_array(self::EDIT, $held, true)
+        return ! SettingsWithoutEffect::has($definition->key) && (in_array(self::EDIT, $held, true)
             || in_array(self::READ_HISTORY, $held, true)
-            || (self::edits($held, $definition) && ! $definition->is_sensitive);
+            || (self::edits($held, $definition) && ! $definition->is_sensitive));
     }
 
     /** @param  list<string>  $held */
@@ -121,6 +123,7 @@ final class SettingDefinitionPolicy extends BasePolicy
      */
     public static function listed(Builder $query, array $held): Builder
     {
+        $query->whereNotIn('key', SettingsWithoutEffect::KEYS);
         if (in_array(self::EDIT, $held, true) || in_array(self::READ_HISTORY, $held, true)) {
             return $query;
         }

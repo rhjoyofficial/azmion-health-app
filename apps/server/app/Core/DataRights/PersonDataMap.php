@@ -209,6 +209,16 @@ final class PersonDataMap
         return $found;
     }
 
+    /** @return list<string> the tables of a person whose row nobody has built an export and an eraser for, by name */
+    public function openTables(): array
+    {
+        $open = array_keys(array_filter($this->rows(), fn (array $row): bool => $row['subject'] === 'person' && ! $row['implemented']));
+        $tables = array_values(array_unique(array_map(fn (string $column): string => explode('.', $column, 2)[0], $open)));
+        sort($tables);
+
+        return $tables;
+    }
+
     /** @return array{rows: int, implemented: int, left: array<string, int>} rows left per owner work package, in name order */
     public function summary(): array
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\Foundation\Actions\ReleaseRetentionRun;
 use App\Modules\Foundation\Actions\ShowDeletions;
+use App\Modules\Foundation\Actions\ShowSystem;
 use App\Modules\Foundation\Fraud\FraudAccess;
 use App\Modules\Foundation\Http\Controllers\Admin\DeletionsController;
 use App\Modules\Foundation\Http\Controllers\Admin\FraudController;
@@ -13,6 +14,7 @@ use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffApprovalController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffSecurityController;
+use App\Modules\Foundation\Http\Controllers\Admin\SystemController;
 use App\Modules\Foundation\Http\Controllers\Web\ActiveRoleController;
 use App\Modules\Foundation\Http\Controllers\Web\ForgotPinController;
 use App\Modules\Foundation\Http\Controllers\Web\GateController;
@@ -153,6 +155,11 @@ Route::prefix('admin')
         Route::post('staff/{staffUser}/unlock', [StaffSecurityController::class, 'unlock'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.unlock');
         Route::post('staff/{staffUser}/reset-second-step', [StaffSecurityController::class, 'resetSecondStep'])
             ->middleware(['can:'.PermissionKeys::SECOND_STEP_RESET, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reset-second-step');
+
+        // WP-26 (AD-59): our services and the backups, and "I have seen it" of an alarm.
+        Route::get('system', [SystemController::class, 'index'])->middleware(['can:'.ShowSystem::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('system.index');
+        Route::post('system/alarms/{alarm}/seen', [SystemController::class, 'seen'])->whereUuid('alarm')
+            ->middleware(['can:'.ShowSystem::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('system.seen');
 
         // WP-25 (AD-58): what the nightly deletion took, and the release of a run its brake stopped.
         Route::get('deletions', [DeletionsController::class, 'index'])->middleware(['can:'.ShowDeletions::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('deletions.index');

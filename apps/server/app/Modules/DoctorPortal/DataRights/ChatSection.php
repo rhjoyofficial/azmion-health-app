@@ -45,13 +45,13 @@ final class ChatSection implements PersonDataSection
         $chats = DoctorChat::query()->where('person_id', $personId)->orderByDesc('created_at')->orderByDesc('id')->get();
         $messages = DoctorChatMessage::query()->whereIn('chat_id', $chats->pluck('id'))->orderBy('sent_at')->orderBy('id')->get()->groupBy('chat_id');
         foreach ($chats as $chat) {
-            $part->line('chat', SectionPart::moment($chat->created_at), SectionPart::word("chat_origin.{$chat->origin}"), SectionPart::word("chat_status.{$chat->status}"));
+            $part->line('chat', SectionPart::time($chat->created_at), SectionPart::word("chat_origin.{$chat->origin}"), SectionPart::word("chat_status.{$chat->status}"));
             foreach ($messages->get($chat->id) ?? [] as $one) {
                 /** @var DoctorChatMessage $one */
                 $isOffer = $one->sender_side === 'system' && $one->body_enc === self::VISIT_OFFERED;
                 $level = HelperChats::levelOf($one);
                 $by = $one->sender_side === 'doctor' ? "{$one->doctor_name_snapshot}, BMDC {$one->bmdc_snapshot}" : null;
-                $part->line('chat_line', SectionPart::moment($one->sent_at), $by ?? SectionPart::word("chat_side.{$one->sender_side}"),
+                $part->line('chat_line', SectionPart::time($one->sent_at), $by ?? SectionPart::word("chat_side.{$one->sender_side}"),
                     match (true) {
                         $isOffer => SectionPart::word('chat_visit_offered'),
                         $level !== null => SectionPart::word("chat_helper_{$level}"),

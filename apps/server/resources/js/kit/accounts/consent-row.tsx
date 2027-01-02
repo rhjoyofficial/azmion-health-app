@@ -13,15 +13,7 @@ import { Dialog } from '@/kit/feedback/dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { ConsentHistoryRow } from '@/types/accounts-pages';
-
-/** The texts this build knows by name; the key of a later module's text is shown as it is. */
-const knownDocuments = [
-    'signup_required',
-    'signup_optional',
-    'family_membership',
-    'caregiver_link',
-    'dependant_permission',
-];
+import { TEXT_KEYS } from './consent-words';
 
 // Each language in its own words, whatever the page language.
 const languageWord = { bn: 'বাংলা', en: 'English' } as const;
@@ -80,7 +72,7 @@ export function ConsentRow({
         <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="min-w-0 text-body-strong break-words text-text-primary">
-                    {knownDocuments.includes(row.documentKey)
+                    {TEXT_KEYS.includes(row.documentKey)
                         ? t(`accounts.consent.document.${row.documentKey}`)
                         : row.documentKey}
                 </h3>

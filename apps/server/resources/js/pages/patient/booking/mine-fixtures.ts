@@ -76,6 +76,7 @@ export const own: BookingOwnPart = {
         lateRefundBp: 5000,
         lastHours: 2,
         maxMoves: 2,
+        line: null,
     },
     readers: null,
     formClosed: null,
@@ -89,6 +90,7 @@ export const own: BookingOwnPart = {
     waitUrl: null,
     bookAgainUrl: null,
     callUrl: '/app/people/p1/consults/c1/call',
+    callClosed: null,
     recordingUrl: null,
     reviewUrl: null,
 };

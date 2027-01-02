@@ -72,18 +72,32 @@ final readonly class AlertDesk
     /** One alert for this login, or 404. Whoever gets it reads and acts from here on as what they are at this desk, on the console and in the app: both logs say so. */
     public function find(User $user, string $alertId): CriticalAlert
     {
-        $alert = Str::isUuid($alertId) && Gate::forUser($user)->allows(VaultPermissions::ANSWER_ALERT) ? CriticalAlert::query()->find($alertId) : null;
-        if ($alert === null) {
-            throw new NotFoundHttpException;
-        }
         $seat = $this->seat($user);
-        if (! self::isTheirs($alert, ApprovedDoctor::idOf($user)) && ($seat === null
-            || (! $this->openFor($seat)->whereKey($alert->id)->exists() && ! $this->closedFor($seat)->whereKey($alert->id)->exists()))) {
-            throw new NotFoundHttpException;
-        }
+        $alert = $this->seen($user, $seat, $alertId) ?? throw new NotFoundHttpException;
         $this->audit->setActorRole($seat?->isSupervisor === true ? 'SUP' : 'DUT');
 
         return $alert;
+    }
+
+    /**
+     * Of the notices: which of these alerts this login could open now. Nothing of them is read, so nothing is logged.
+     *
+     * @param  list<string>  $alertIds
+     * @return list<string>
+     */
+    public function readable(User $user, array $alertIds): array
+    {
+        $seat = $alertIds === [] ? null : $this->seat($user);
+
+        return array_values(array_filter($alertIds, fn (string $id): bool => $this->seen($user, $seat, $id) !== null));
+    }
+
+    private function seen(User $user, ?DeskSeat $seat, string $alertId): ?CriticalAlert
+    {
+        $alert = Str::isUuid($alertId) && Gate::forUser($user)->allows(VaultPermissions::ANSWER_ALERT) ? CriticalAlert::query()->find($alertId) : null;
+
+        return $alert !== null && (self::isTheirs($alert, ApprovedDoctor::idOf($user)) || ($seat !== null
+            && ($this->openFor($seat)->whereKey($alert->id)->exists() || $this->closedFor($seat)->whereKey($alert->id)->exists()))) ? $alert : null;
     }
 
     /** The doctor who took it, or took it over, until it is finished. */
