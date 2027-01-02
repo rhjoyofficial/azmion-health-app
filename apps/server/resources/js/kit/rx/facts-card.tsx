@@ -13,7 +13,7 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { applyDigits } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { RxFacts, RxPatient } from '@/types/prescriptions-pages';
-import { readWhole } from './new-line';
+import { AGE_YEARS, isWithin, readWhole } from './new-line';
 
 /** One allergy in each line. Nothing is cut off here: what is too long the server says in words. */
 const linesOf = (text: string) =>
@@ -41,6 +41,7 @@ export function FactsCard({
     const [age, setAge] = useState(
         facts.age_years === null ? '' : String(facts.age_years),
     );
+    const years = readWhole(age);
     const kg = applyDigits(weight, 'latin').trim().replace(',', '.');
     const isWeight = /^[1-9]\d{0,2}(\.\d)?$/.test(kg);
 
@@ -111,9 +112,16 @@ export function FactsCard({
                     label={t('rx_page.facts.age')}
                     hint={t('rx_page.facts.age_hint')}
                     error={
-                        age.trim() !== '' && readWhole(age) === null
-                            ? t('rx_page.need.amount_unreadable')
-                            : undefined
+                        age.trim() === ''
+                            ? undefined
+                            : years === null
+                              ? t('rx_page.need.amount_unreadable')
+                              : isWithin(years, AGE_YEARS)
+                                ? undefined
+                                : t('rx_page.need.between', {
+                                      min: AGE_YEARS[0],
+                                      max: AGE_YEARS[1],
+                                  })
                     }
                     required
                 >

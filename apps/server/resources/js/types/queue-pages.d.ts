@@ -106,6 +106,8 @@ export type InstantWaitPage = {
     doctor: QueueDoctor | null;
     /** Why: the room of the call; null until WP-16 gives one. Who: side. Basis: WP-16. */
     callUrl: string | null;
+    /** Why: why this login may not join the call that there is, and who can; null otherwise. Who: side. Basis: FR-ACC-06. */
+    callClosed: string | null;
     /** Why: what was paid, beside what comes back. Who: side. Basis: D29. */
     feeTaka: number;
     /** Why: what leaving gives back now; DELETE its `url` with { share_bp, refund_to? }. Null when it cannot be left any more. Who: side. Basis: D29. */

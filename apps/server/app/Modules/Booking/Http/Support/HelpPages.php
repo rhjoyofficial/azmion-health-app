@@ -141,6 +141,6 @@ final readonly class HelpPages
     {
         $consultId = $this->consults->of($booking->id)['id'] ?? null;
 
-        return $consultId === null || $this->call->forPatient($booking->id, $booking->person_id) === null ? null : $help->at("consults/{$consultId}/call");
+        return $consultId === null || ! $this->call->isOpen($booking->id) ? null : $help->at("consults/{$consultId}/call");
     }
 }

@@ -299,6 +299,18 @@ export type CancelRules = {
     lastHours: number;
     /** Why: "you can move it twice". Who: side. Basis: D28. */
     maxMoves: number;
+    /** Why: "a doctor now" has no start to count hours from, so these rules take the place of all above. Null: an appointment. Who: side. Basis: D29. */
+    line: LineRules | null;
+};
+
+/** What comes back to whoever leaves the line for "a doctor now", in basis points. */
+export type LineRules = {
+    /** Why: "before a doctor takes you: everything". Who: side. Basis: D29. */
+    beforeDoctorBp: number;
+    /** Why: "after that: half". Who: side. Basis: D29. */
+    afterDoctorBp: number;
+    /** Why: "if no doctor comes: everything". Who: side. Basis: D37. */
+    noDoctorBp: number;
 };
 
 // ---------------------------------------------------------------- The form, the voice, the consent (group C)
@@ -792,6 +804,8 @@ export type BookingOwnPart = {
     bookAgainUrl: string | null;
     /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A page of its own with its own headers: a plain link. Who: side. Basis: WP-16 D8. */
     callUrl: string | null;
+    /** Why: why this login may not join the call that there is, and who can; null otherwise. Who: side. Basis: FR-ACC-06. */
+    callClosed: string | null;
     /** Why: the page of the recording, also when its time is over, for there they may ask for it; null: there is none. Who: side. Basis: WP-16 29. */
     recordingUrl: string | null;
     /** Why: "how was it?" while a review can be given, and the review that is there; null otherwise. Who: side, no caregiver. Basis: WP-15 D35. */

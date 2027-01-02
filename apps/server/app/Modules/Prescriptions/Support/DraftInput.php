@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Ui\Words;
 use App\Modules\Prescriptions\Enums\DoseUnit;
 use App\Modules\Prescriptions\Enums\ScheduleKind;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,31 @@ final class DraftInput
     private const array ROUTES = ['oral', 'topical', 'inhaled', 'injection', 'eye', 'ear', 'nasal', 'rectal', 'other'];
 
     private const array FOOD = ['before_food', 'after_food', 'with_food', 'bedtime'];
+
+    /** What a doctor types on the page, and the words above it. */
+    private const array ON_PAGE = [
+        'diagnosis' => 'rx_page.diagnosis',
+        'adviceBn' => 'rx_page.advice.adviceBn',
+        'adviceEn' => 'rx_page.advice.adviceEn',
+        'followUpAfterDays' => 'rx_page.follow_up.after',
+        'facts.age_years' => 'rx_page.facts.age',
+        'lines.*.name' => 'rx_page.typed.name',
+        'lines.*.strength' => 'rx_page.typed.strength',
+        'lines.*.route' => 'rx_page.line.route',
+        'lines.*.kind' => 'rx_page.line.kind',
+        'lines.*.unit' => 'rx_page.line.unit',
+        'lines.*.morning' => 'rx_page.line.morning',
+        'lines.*.noon' => 'rx_page.line.noon',
+        'lines.*.night' => 'rx_page.line.night',
+        'lines.*.amount' => 'rx_page.line.amount',
+        'lines.*.maxPerDay' => 'rx_page.line.most',
+        'lines.*.everyHours' => 'rx_page.line.hours',
+        'lines.*.stepDays' => 'rx_page.line.step',
+        'lines.*.monthDay' => 'rx_page.line.month_day',
+        'lines.*.foodMinutes' => 'rx_page.line.minutes',
+        'lines.*.days' => 'rx_page.line.how_long',
+        'lines.*.ownWords' => 'rx_page.line.own_words',
+    ];
 
     /** @return array<string, mixed> */
     public static function lineRules(): array
@@ -49,6 +75,21 @@ final class DraftInput
             'lines.*.priorPaperId' => ['nullable', 'uuid'],
             'lines.*.priorPaperSeen' => ['nullable', 'boolean'],
         ];
+    }
+
+    /**
+     * The fields under the names they have on the page: the page shows the answer of the server as it is.
+     *
+     * @return array<string, string>
+     */
+    public static function names(): array
+    {
+        $names = [];
+        foreach (self::ON_PAGE as $field => $key) {
+            $names[$field] = Words::get($key);
+        }
+
+        return $names;
     }
 
     /** @return array<string, mixed> */
