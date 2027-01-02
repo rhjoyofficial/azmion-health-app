@@ -13,7 +13,7 @@ import type {
 import { Link, router, usePage } from '@inertiajs/react';
 import { Check, Info, LockKeyhole, ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
@@ -802,7 +802,10 @@ export function checkPinPair(
     return {};
 }
 
-/** A new 6-digit PIN typed twice (set PIN, sign-up, forgot PIN, change PIN). */
+/**
+ * A new 6-digit PIN typed twice (set PIN, sign-up, forgot PIN, change PIN). When one of the two is refused both are empty and the cursor
+ * stands in the first: nobody can see in the dots which digits stood there.
+ */
 export function PinPairFields({
     pin,
     confirmation,
@@ -821,6 +824,11 @@ export function PinPairFields({
     label?: string;
 }) {
     const { t } = useI18n();
+    const first = useRef<HTMLInputElement>(null);
+    const emptyBoth = () => {
+        onPinChange('');
+        onConfirmationChange('');
+    };
 
     return (
         <>
@@ -835,9 +843,21 @@ export function PinPairFields({
                 {(control) => (
                     <PinInput
                         {...control}
+                        // The cursor comes back here also when the second one is refused: its message is read with this field.
+                        aria-describedby={
+                            [
+                                control['aria-describedby'],
+                                errors.pin_confirmation &&
+                                    'pin_confirmation-error',
+                            ]
+                                .filter(Boolean)
+                                .join(' ') || undefined
+                        }
+                        ref={first}
                         length={PIN_LENGTH}
                         value={pin}
                         onChange={onPinChange}
+                        onRefused={emptyBoth}
                     />
                 )}
             </FormField>
@@ -854,6 +874,8 @@ export function PinPairFields({
                         length={PIN_LENGTH}
                         value={confirmation}
                         onChange={onConfirmationChange}
+                        onRefused={emptyBoth}
+                        cursorTo={first}
                     />
                 )}
             </FormField>
