@@ -12,6 +12,8 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Payments\Models\WalletAdjustment;
+use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -225,6 +227,8 @@ it('shows money only to the login that paid, whoever else may see the person', f
     'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/ID', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
     // The wallet shows the dues of its owner, all on one page (WP-13b).
     'a sum still to pay' => ['payment', 'patient_due', '/app/wallet', fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a change of the wallet' => ['money', 'wallet_adjustment', '/app/wallet', fn (string $person, string $payer) => WalletAdjustment::factory()->create(['user_id' => $payer])],
+    'wallet money that goes out' => ['money', 'wallet_payout', '/app/wallet', fn (string $person, string $payer) => WalletPayout::factory()->create(['user_id' => $payer])],
 ]);
 
 it('shows finance a notice about money only while the role may open the page', function (string $type, string $page, string $right): void {
@@ -244,6 +248,7 @@ it('shows finance a notice about money only while the role may open the page', f
     'a request' => ['refund_request', '/admin/money/refunds?request=ID', 'payments.refunds.issue'],
     'what the night found' => ['money_difference', '/admin/money/differences', 'payments.reconciliation.run'],
     'a doctor who wants to withdraw' => ['withdrawal_request', '/admin/money/withdrawals', 'payments.withdrawals.decide'],
+    'a patient who wants wallet money on an account' => ['wallet_payout', '/admin/money/wallet-payouts', 'payments.balances.adjust'],
 ]);
 
 it('leads the patient to the booking, and the doctor to the writing page, after a consult', function (): void {
