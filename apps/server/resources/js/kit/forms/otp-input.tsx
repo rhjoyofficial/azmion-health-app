@@ -48,8 +48,9 @@ function useCodeField({
 }: CodeProps & { length: number }) {
     const own = useRef<HTMLInputElement>(null);
     const ref = given ?? own;
+    const region = useRef<HTMLSpanElement>(null);
     useBeginAnew(ref, length);
-    const { key, words } = useRefused(ref, {
+    useRefused(ref, {
         isInvalid: props['aria-invalid'] === true,
         empty: () => {
             if (onRefused) {
@@ -58,16 +59,13 @@ function useCodeField({
                 onChange?.('');
             }
         },
+        region,
         cursorTo,
     });
 
     return {
         ref,
-        said: (
-            <span aria-live="assertive" className="sr-only">
-                {value === '' ? <span key={key}>{words}</span> : null}
-            </span>
-        ),
+        said: <span ref={region} aria-live="assertive" className="sr-only" />,
     };
 }
 

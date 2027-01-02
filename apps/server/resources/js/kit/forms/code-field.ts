@@ -191,8 +191,8 @@ const messageOf = (input: HTMLInputElement) =>
         .trim();
 
 /**
- * Empties the field after a refusal and puts the cursor in it. Gives the words to read out when the cursor was there already: a screen
- * reader reads the description of a field only on the way into it. `key` is new each time, so the same words are read again.
+ * Empties the field after a refusal and puts the cursor in it. When the cursor was there already the message is put into `region`, an
+ * empty live region: a screen reader reads the description of a field only on the way into it. The next typing takes it out again.
  * `cursorTo`: the field that takes the cursor instead, the first one of a PIN that is typed twice.
  */
 export function useRefused(
@@ -200,12 +200,17 @@ export function useRefused(
     {
         isInvalid,
         empty,
+        region,
         cursorTo = ref,
-    }: { isInvalid: boolean; empty: () => void; cursorTo?: Input },
-): { key: number; words: string } {
+    }: {
+        isInvalid: boolean;
+        empty: () => void;
+        region: RefObject<HTMLElement | null>;
+        cursorTo?: Input;
+    },
+): void {
     const answer = useAnswers(ref);
     const seen = useRef(answer);
-    const [said, setSaid] = useState({ key: 0, words: '' });
     const refused = useEffectEvent(() => {
         const input = ref.current;
 
@@ -222,8 +227,14 @@ export function useRefused(
         }
 
         if (document.activeElement === target) {
-            const words = messageOf(target);
-            setSaid(({ key }) => ({ key: key + 1, words }));
+            const live = region.current;
+
+            if (live !== null) {
+                live.replaceChildren(messageOf(target));
+                target.addEventListener('input', () => live.replaceChildren(), {
+                    once: true,
+                });
+            }
         } else {
             target.focus();
         }
@@ -241,6 +252,4 @@ export function useRefused(
         }
         // Only an answer is a reason to look: the words may stand there from the last try.
     }, [answer, isInvalid]);
-
-    return said;
 }
