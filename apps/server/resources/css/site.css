@@ -21,7 +21,7 @@
 @source '../js/kit/feedback/{alert,banner,emergency,overlay-parts,skeleton,spinner,state-block,toast,toast-region}.tsx';
 @source '../js/kit/feedback/emergency-number.ts';
 @source '../js/kit/forms/{calendar,date-input,error-summary,filter-chip,form-field,money-input,otp-input,phone-input,radio-group,segmented-control,select,text-input,textarea}.tsx';
-@source '../js/kit/forms/{field-styles,parse,parsed-field,switched-off}.ts';
+@source '../js/kit/forms/{code-field,field-styles,parse,parsed-field,switched-off}.ts';
 @source '../js/kit/i18n/i18n.tsx';
 @source '../js/kit/i18n/{area-of-page,format,hooks,messages,surfaces}.ts';
 @source '../js/kit/icons/icon.tsx';
