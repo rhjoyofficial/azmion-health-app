@@ -11,6 +11,7 @@ import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import PatientHome from './home';
+import { emptyHome } from './home-fixtures';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
@@ -58,7 +59,7 @@ describe.each(looks)(
 
             const user = userEvent.setup();
             const { container } = renderKit(
-                <PatientHome comingIn="Later." picker={picker} />,
+                <PatientHome {...emptyHome} picker={picker} />,
                 { locale },
             );
 
@@ -79,22 +80,22 @@ describe.each(looks)(
 
 describe('patient home with the picker', () => {
     it('has no picker without the prop, and none for a null', () => {
-        const view = renderKit(<PatientHome comingIn="Later." />);
+        const view = renderKit(<PatientHome {...emptyHome} />);
 
         expect(
             screen.queryByRole('button', { name: /Switch person/ }),
         ).toBeNull();
         expect(screen.queryByText(/Consent needed/)).toBeNull();
 
-        view.rerender(<PatientHome comingIn="Later." picker={null} />);
+        view.rerender(<PatientHome {...emptyHome} picker={null} />);
 
         expect(
             screen.queryByRole('button', { name: /Switch person/ }),
         ).toBeNull();
     });
 
-    it('shows whose records are shown and still says what comes later', () => {
-        renderKit(<PatientHome comingIn="Later." picker={picker} />);
+    it('shows whose records are shown and keeps the rest of the page', () => {
+        renderKit(<PatientHome {...emptyHome} picker={picker} />);
 
         const main = screen.getByRole('main');
 
@@ -102,11 +103,13 @@ describe('patient home with the picker', () => {
             within(main).getByRole('button', { name: trigger }),
         ).toBeVisible();
         expect(within(main).getByText('Whose records you see')).toBeVisible();
-        expect(within(main).getByText('Later.')).toBeVisible();
+        expect(
+            within(main).getByRole('link', { name: 'Book a doctor' }),
+        ).toBeVisible();
     });
 
     it('shows "Consent needed" for the dependant as a link to that consent page', () => {
-        renderKit(<PatientHome comingIn="Later." picker={picker} />);
+        renderKit(<PatientHome {...emptyHome} picker={picker} />);
 
         expect(
             screen.getByRole('link', {
@@ -117,7 +120,7 @@ describe('patient home with the picker', () => {
 
     it('picking another person posts to the URL of that person', async () => {
         const user = userEvent.setup();
-        renderKit(<PatientHome comingIn="Later." picker={picker} />);
+        renderKit(<PatientHome {...emptyHome} picker={picker} />);
 
         await user.click(screen.getByRole('button', { name: trigger }));
         await user.click(
@@ -134,7 +137,7 @@ describe('patient home with the picker', () => {
 
     it('"Add family member" opens the URL from the prop', async () => {
         const user = userEvent.setup();
-        renderKit(<PatientHome comingIn="Later." picker={picker} />);
+        renderKit(<PatientHome {...emptyHome} picker={picker} />);
 
         await user.click(screen.getByRole('button', { name: trigger }));
         await user.click(
@@ -147,10 +150,7 @@ describe('patient home with the picker', () => {
     it('has no "Add family member" without the URL', async () => {
         const user = userEvent.setup();
         renderKit(
-            <PatientHome
-                comingIn="Later."
-                picker={{ ...picker, addUrl: null }}
-            />,
+            <PatientHome {...emptyHome} picker={{ ...picker, addUrl: null }} />,
         );
 
         await user.click(screen.getByRole('button', { name: trigger }));
@@ -162,7 +162,7 @@ describe('patient home with the picker', () => {
     });
 
     it('keeps Home as the one current menu item', () => {
-        renderKit(<PatientHome comingIn="Later." picker={picker} />);
+        renderKit(<PatientHome {...emptyHome} picker={picker} />);
 
         expect(
             screen.getByRole('link', { name: 'Home', current: 'page' }),

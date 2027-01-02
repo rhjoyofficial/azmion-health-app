@@ -12,6 +12,7 @@ use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Reports\Number;
 use App\Core\Reports\Report;
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Core\Ui\HomePart;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Booking\Contracts\HeldMoney;
 use App\Modules\Booking\Contracts\MoneyBack;
@@ -62,6 +63,7 @@ use App\Modules\Payments\Support\AskForPayerDoor;
 use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
+use App\Modules\Payments\Support\DuesHome;
 use App\Modules\Payments\Support\FeeDifferencePurpose;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\HeldMoneyWaits;
@@ -98,6 +100,8 @@ final class PaymentsServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(DuesHome::class, HomePart::TAG);
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag(MoneyDesk::class, DeskWork::TAG);
         foreach (array_keys(MoneyNumber::KINDS) as $kind) {

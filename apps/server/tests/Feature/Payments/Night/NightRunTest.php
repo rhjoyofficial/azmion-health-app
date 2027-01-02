@@ -25,6 +25,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\IndexPlan;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\SmallAccount;
 use Tests\Support\SslCommerzFake as Bank;
 
 /*
@@ -145,10 +146,10 @@ it('writes its place with each answer', function (): void {
 it('goes on behind the last answer after a worker died, and asks nobody twice but the one that was open', function (): void {
     ($this->failed)(149);
     $ids = Payment::query()->orderBy('id')->pluck('id')->all();
-    DB::unprepared("CREATE FUNCTION pg_temp.killed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''killed''; END';
-        CREATE TRIGGER killed BEFORE UPDATE ON night_runs FOR EACH ROW WHEN (NEW.last_id = '{$ids[120]}') EXECUTE FUNCTION pg_temp.killed()");
+    SmallAccount::aside(fn () => DB::unprepared("CREATE FUNCTION pg_temp.killed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''killed''; END';
+        CREATE TRIGGER killed BEFORE UPDATE ON night_runs FOR EACH ROW WHEN (NEW.last_id = '{$ids[120]}') EXECUTE FUNCTION pg_temp.killed()"));
     expect(fn () => ($this->night)())->toThrow(QueryException::class)->and(($this->row)()->asked)->toBe(120);
-    DB::statement('DROP TRIGGER killed ON night_runs');
+    SmallAccount::aside(fn () => DB::statement('DROP TRIGGER killed ON night_runs'));
 
     expect(($this->later)('9 minutes'))->toBe([]);
     ($this->later)('1 minute');

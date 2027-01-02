@@ -18,6 +18,7 @@ use App\Core\Reports\Number;
 use App\Core\Reports\Report;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
+use App\Core\Ui\HomePart;
 use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Calls\Contracts\ComplaintBasis;
 use App\Modules\Foundation\Events\AccountFrozenByOwner;
@@ -38,6 +39,7 @@ use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
 use App\Modules\Support\Support\DangerWords;
+use App\Modules\Support\Support\NoticesHome;
 use App\Modules\Support\Support\OpenComplaints;
 use App\Modules\Support\Support\SharesHeldByComplaints;
 use App\Modules\Support\Support\SupportDesk;
@@ -71,6 +73,8 @@ final class SupportServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(NoticesHome::class, HomePart::TAG);
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag(SupportDesk::class, DeskWork::TAG);
         $this->app->tag(ComplaintsCame::class, Number::TAG);

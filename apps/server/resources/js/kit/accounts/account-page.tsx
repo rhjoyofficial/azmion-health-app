@@ -40,9 +40,7 @@ import type {
 } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
 
-/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
-export const wrapButton =
-    'h-auto min-h-touch max-w-full py-2 text-center whitespace-normal';
+export { wrapButton } from '@/kit/actions/wrap-button';
 
 /**
  * The viewer's own person among the people a page lists. The server puts the own person first in

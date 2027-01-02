@@ -23,11 +23,13 @@ final class AdminGrants
      */
     public static function unguarded(Closure $write): mixed
     {
-        DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER role_permissions_adm_guard');
-        try {
-            return $write();
-        } finally {
-            DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER role_permissions_adm_guard');
-        }
+        return SmallAccount::aside(function () use ($write): mixed {
+            DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER role_permissions_adm_guard');
+            try {
+                return $write();
+            } finally {
+                DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER role_permissions_adm_guard');
+            }
+        });
     }
 }

@@ -51,7 +51,8 @@ it('puts the number on the pages of all three websites, with one statement', fun
 
     expect($props['unreadNotices'])->toBe(2)->and($asked)->toHaveCount(1);
 })->with([
-    'patient' => [fn () => test()->user, '/app'],
+    // Not the home page: that one also shows the newest notices themselves (PatientHomeTest counts what it asks).
+    'patient' => [fn () => test()->user, '/app/account'],
     'doctor' => [fn () => FlowsFixtures::login(['DOC']), '/console'],
     'staff' => [fn () => AccessFixtures::staff(['OPS']), '/admin'],
 ]);

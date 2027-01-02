@@ -193,7 +193,7 @@ final class PayFixtures
     /** As on a real website. The setting itself refuses while sample doctors can be booked. */
     public static function sampleModeOff(): void
     {
-        DB::table('setting_definitions')->where('key', 'system.sample_mode')->update(['default_value' => 'false']);
+        SmallAccount::aside(fn () => DB::table('setting_definitions')->where('key', 'system.sample_mode')->update(['default_value' => 'false']));
         DB::table('setting_changes')->where('key', 'system.sample_mode')->exists() && throw new LogicException('the setting was changed by hand');
         app(SettingsService::class)->forget(['system.sample_mode']);
     }

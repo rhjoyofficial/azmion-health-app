@@ -27,6 +27,8 @@ const DOCTOR_DOORS = [
     'dorodi.person_erase' => ['app/Modules/DoctorPortal/Support/Interventions.php'],
     // sample:reset.
     'dorodi.sample_reset' => ['app/Core/Sample/SampleRunner.php'],
+    // The rights of the admin role, by the seeder alone (plan-WP-09 decision 29).
+    'dorodi.permission_seed' => ['database/seeders/Foundation/PermissionCatalogueSeeder.php'],
     // A chat, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
     'dorodi.support_retention' => ['app/Modules/Support/Support/SupportRetentionDoor.php'],
     // An incident after its years (plan-WP-24).
@@ -73,6 +75,10 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_30_014000_put_discounts_aside.php',
     // perks_refuse_delete_but_sample_login and the token book: tokens, steps and invites of a sample LOGIN (Wp14bSchemaTest, MoneySampleTest).
     'database/migrations/2026_12_31_014025_let_sample_tokens_go.php',
+    // role_permissions_adm_guard.
+    'database/migrations/2026_12_16_009020_add_role_guards.php',
+    // owner_door_open: all of them that ask for sample_reset or permission_seed ask it, and it opens for the owner only (SmallAccountSchemaTest).
+    'database/migrations/2026_12_31_025051_open_sample_doors_only_for_the_owner.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */
@@ -99,8 +105,8 @@ test('a door of the doctor tables is opened by its one writer and read by the gu
 test('a guard only asks whether a door is open: no migration opens one', function (string $file): void {
     $code = (string) file_get_contents(dirname(__DIR__, 2).'/'.$file);
 
-    // Each mention of a flag in the code is the question current_setting(flag, true); what is left over would be an opener.
-    $code = (string) preg_replace(['~/\*.*?\*/~s', '~^\s*(//|--|\*).*$~m', "~current_setting\('dorodi\.[a-z_]+', true\)~"], '', $code);
+    // Each mention of a flag in the code is the question current_setting(flag, true) or owner_door_open(flag, table); what is left over would be an opener.
+    $code = (string) preg_replace(['~/\*.*?\*/~s', '~^\s*(//|--|\*).*$~m', "~current_setting\('dorodi\.[a-z_]+', true\)~", "~owner_door_open\('dorodi\.[a-z_]+', ~"], '', $code);
     expect($code)->not->toContain('dorodi.')->not->toMatch('/set_config|\bSET\s+(LOCAL|SESSION)\b/i');
 })->with(DOCTOR_DOOR_GUARDS);
 

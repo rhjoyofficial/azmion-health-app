@@ -19,6 +19,7 @@ use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
 use App\Modules\Foundation\Backups\BackupsCheck;
 use App\Modules\Payments\Support\NightCheck;
+use App\Modules\Prescriptions\Support\SealListsCheck;
 use App\Modules\Support\Support\DangerWordsCheck;
 use App\Modules\Support\Support\LateComplaintsCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
@@ -49,6 +50,7 @@ return [
         QueueRunnerCheck::class,
         RetentionCheck::class,
         BackupsCheck::class,
+        SealListsCheck::class,
     ],
 
     // Each network check gives up after this many seconds.
@@ -81,7 +83,7 @@ return [
         // Also by SMS to the phones of `support.alarm_phones`: without these three no patient reaches a doctor.
         'by_sms' => ['calls', 'database', 'web'],
         // Work that waits for somebody, not a service that has stopped: told once a day, not every half hour.
-        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention'],
+        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention', 'seal_lists'],
         // What a dead service takes along is no alarm of its own.
         'needs' => [
             'queue' => ['cache'],

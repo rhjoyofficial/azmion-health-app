@@ -16,6 +16,7 @@ use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Calls\Support\RoomOpens;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
@@ -33,6 +34,7 @@ final class CallPage
         private readonly ConsentHolds $consent,
         private readonly MayEnter $mayEnter,
         private readonly SettingsService $settings,
+        private readonly RoomOpens $opens,
         private readonly Clock $clock,
         private readonly Request $request,
     ) {}
@@ -48,7 +50,7 @@ final class CallPage
                 'id' => $consult->id,
                 'mode' => $consult->mode,
                 'startsAt' => $facts->from?->toIso8601ZuluString(),
-                'opensAt' => $facts->from?->subMinutes($facts->isInstant ? 0 : $this->settings->int('calls.open_before_minutes'))->toIso8601ZuluString(),
+                'opensAt' => $facts->from === null ? null : $this->opens->at($facts->from, $facts->isInstant)->toIso8601ZuluString(),
                 'isInstant' => $facts->isInstant,
             ],
             'role' => $role->value,

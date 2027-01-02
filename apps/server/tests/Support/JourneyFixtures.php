@@ -31,7 +31,7 @@ final class JourneyFixtures
     public static function at(string $wallClock): void
     {
         test()->clock->set(DhakaTime::fromDhaka($wallClock));
-        app(Partitions::class)->ensureAll();
+        SmallAccount::aside(fn () => app(Partitions::class)->ensureAll());
     }
 
     /** A scheduled job, run once. */

@@ -41,7 +41,7 @@ final class MessageFixtures
 
     public static function setting(string $key, mixed $value): void
     {
-        DB::table('setting_definitions')->where('key', $key)->update(['default_value' => json_encode($value)]);
+        SmallAccount::aside(fn () => DB::table('setting_definitions')->where('key', $key)->update(['default_value' => json_encode($value)]));
         app(SettingsService::class)->forget([$key]);
     }
 

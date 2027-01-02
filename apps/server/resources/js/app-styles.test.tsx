@@ -9,6 +9,7 @@ import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
+import { emptyHome } from '@/pages/patient/home-fixtures';
 
 // The setup file replaces Inertia; this test is about the real one.
 vi.mock('@inertiajs/react', (importOriginal) => importOriginal());
@@ -23,6 +24,7 @@ function serve(path: string) {
             ...siteProps('bn'),
             ...(path === '/app'
                 ? {
+                      ...emptyHome,
                       auth: {
                           user: { id: 'u1', name: 'Morium Khatun' },
                           permissions: [],
