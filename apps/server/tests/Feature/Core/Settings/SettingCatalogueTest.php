@@ -786,7 +786,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-19 decision 22: the limiter of the emergency access, class none.
         // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none; decisions 1 to 6: three of the backups.
         // plan-WP-25 decisions 21 and 23: the three of the list of misuse, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 293, 'role' => 45, 'spec' => 1]);
+        // plan-WP-26 part 26g: the pause between two messages of the watch, class none.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 294, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
