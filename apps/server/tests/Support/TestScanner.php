@@ -21,6 +21,9 @@ final class TestScanner implements Scanner
 
     public ?CarbonImmutable $madeAt = null;
 
+    /** It is there, and dies on every file with these words in it. */
+    public ?string $diesOf = null;
+
     /** How many files it was given. */
     public int $seen = 0;
 
@@ -47,6 +50,10 @@ final class TestScanner implements Scanner
         $file = '';
         foreach ($pieces as $piece) {
             $file .= $piece;
+        }
+
+        if ($this->diesOf !== null && str_contains($file, $this->diesOf)) {
+            throw new ScannerUnavailable('it died over this file');
         }
 
         return str_contains($file, UploadPictures::eicar()) ? Verdict::refused('Eicar-Signature') : Verdict::clean();

@@ -255,6 +255,20 @@ it('waits longer and longer for a file that cannot be read, and goes on with the
         ->and($broken->scan_next_at?->greaterThan($this->clock->now()))->toBeTrue();
 });
 
+it('asks less and less often about a file that the scanner dies of, so that it cannot hold up the others', function (): void {
+    $bad = scanWaiting('too much for it');
+    TestScanner::get()->diesOf = 'too much for it';
+
+    $waits = [];
+    foreach (range(1, 8) as $ignored) {
+        $this->clock->advance('61 minutes');
+        app(FileScans::class)->look($bad->id);
+        $waits[] = (int) $this->clock->now()->diffInMinutes($bad->refresh()->scan_next_at);
+    }
+
+    expect($waits)->toBe([2, 4, 8, 16, 32, 60, 60, 60])->and($bad->scan_state)->toBe(ScanState::Waiting);
+});
+
 it('takes the longest waiting first and at most so many in one run', function (): void {
     $ids = [];
     foreach (range(1, 4) as $number) {
