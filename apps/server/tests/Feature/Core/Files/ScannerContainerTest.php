@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\FileRefused;
+use App\Core\Files\PdfActiveContent;
 use App\Core\Files\Scan\ClamdScanner;
 use App\Core\Files\Scan\ScannerUnavailable;
 use App\Core\Files\Scan\ScanState;
@@ -92,8 +94,10 @@ it('says so when a file goes past a limit, and never that it is clean', function
     expect([$verdict->state, $verdict->found])->toBe([ScanState::Unchecked, "Heuristics.Limits.Exceeded.{$limit}"])
         ->and(microtime(true) - $began)->toBeLessThan(80.0);
 })->with([
-    'one thing of 210 MB in a zip' => [fn (): string => scannerZip(['a' => str_repeat("\0", 210 * 1048576)]), 'MaxFileSize'],
-    'seven things of 150 MB in a zip' => [fn (): string => scannerZip(array_fill_keys(range('a', 'g'), str_repeat("\0", 150 * 1048576))), 'MaxScanSize'],
+    // The first two said "clean" while MaxFileSize was below MaxScanSize: clamd read the beginning and said nothing (2 January 2027).
+    'one thing of 410 MB in a zip' => [fn (): string => scannerZip(['a' => str_repeat("\0", 410 * 1048576)]), 'MaxScanSize'],
+    'the same as gzip' => [fn (): string => (string) gzencode(str_repeat("\0", 410 * 1048576)), 'MaxScanSize'],
+    'three things of 150 MB in a zip' => [fn (): string => scannerZip(array_fill_keys(range('a', 'c'), str_repeat("\0", 150 * 1048576))), 'MaxScanSize'],
     'more than ten thousand things in a zip' => [fn (): string => scannerZip((function (): Generator {
         for ($number = 0; $number < 10_100; $number++) {
             yield "{$number}.txt" => "number {$number}";
@@ -102,14 +106,20 @@ it('says so when a file goes past a limit, and never that it is clean', function
     'a zip in a zip, twenty times' => [fn (): string => array_reduce(range(1, 20), fn (string $inner): string => scannerZip(['a.zip' => $inner]), 'x'), 'MaxRecursion'],
 ]);
 
-it('does not say clean to a PDF with a stream packed a thousand times', function (): void {
-    $packed = UploadPictures::eicar();
+it('finds EICAR behind the most layers that our own look at a PDF lets in, and that look refuses more', function (): void {
+    $packed = fn (string $bytes, string $filters): string => scannerPdf(["<< /Filter [{$filters}] /Length ".strlen($bytes)." >>\nstream\n{$bytes}\nendstream"]);
+    $twice = bin2hex((string) gzcompress(UploadPictures::eicar())).'>';
+    $often = UploadPictures::eicar();
     for ($time = 0; $time < 1000; $time++) {
-        $packed = (string) gzcompress($packed);
+        $often = (string) gzcompress($often);
     }
-    $file = scannerPdf(['<< /Type /EmbeddedFile /Filter ['.str_repeat('/FlateDecode ', 1000).'] /Length '.strlen($packed)." >>\nstream\n{$packed}\nendstream"]);
 
-    expect($this->scanner->scan([$file])->isClean)->toBeFalse();
+    expect($this->scanner->scan([$packed($twice, '/ASCIIHexDecode /FlateDecode')])->state)->toBe(ScanState::Refused);
+    // ClamAV gives up on so many layers and says "clean", so this one must never come as far.
+    $stream = fopen('php://memory', 'w+b');
+    fwrite($stream, $packed($often, str_repeat('/FlateDecode ', 1000)));
+    rewind($stream);
+    expect(fn () => PdfActiveContent::check($stream))->toThrow(FileRefused::class);
 });
 
 it('reads an honest scan of twenty pages to the end', function (): void {
