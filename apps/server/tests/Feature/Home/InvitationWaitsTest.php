@@ -18,6 +18,7 @@ use Tests\Support\PeopleFixtures;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     $this->clock = AccessFixtures::boot();
 });
 

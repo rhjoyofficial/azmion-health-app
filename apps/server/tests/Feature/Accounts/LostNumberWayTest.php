@@ -13,6 +13,7 @@ use Tests\Support\PeopleFixtures;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     AccessFixtures::boot();
 });
 
