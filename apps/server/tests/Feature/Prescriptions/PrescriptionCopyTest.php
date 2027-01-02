@@ -5,11 +5,17 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\ExportBundle;
+use App\Modules\Accounts\Support\Export\ExportFile;
 use App\Modules\Accounts\Support\Export\FhirShape;
 use App\Modules\Prescriptions\DataRights\PrescriptionsSection;
+use App\Modules\Prescriptions\Documents\LineText;
 use App\Modules\Prescriptions\Models\MedicationReminder;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\CourseDays;
+use App\Modules\Prescriptions\Support\PrescriptionWords;
+use App\Modules\Prescriptions\Support\RxText;
+use Carbon\CarbonImmutable;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -63,6 +69,41 @@ it('holds the words of the patient and the medicines in the form of FHIR, and no
         expect(stripos($text, $word))->toBeFalse("{$word} stands in the copy");
     }
     expect($facts)->not->toBeNull();
+});
+
+it('tells of each medicine everything its page and its paper tell, and the own words of the doctor never instead of the dose', function (string $locale): void {
+    DB::table('persons')->where('id', $this->person->id)->update(['preferred_language' => $locale]);
+    [$consult] = RxFixtures::writing(person: $this->person);
+    $paper = RxFixtures::signed($consult, line: ['foodMinutes' => 30, 'ownWords' => 'With a glass of water', 'ownWordsAgree' => true], over: [
+        'adviceBn' => 'বেশি পানি খাবেন', 'adviceEn' => 'Drink more water', 'followUpAfterDays' => 7, 'tests' => [['name' => 'CBC', 'note' => 'In the morning']],
+    ]);
+    $signed = app(PrescriptionWords::class)->readPatient((string) PrescriptionVersion::query()->whereKey($paper->current_version_id)->sole()->patient_words_enc);
+    $medicine = $signed->lines[0];
+    $sentence = $locale === 'en' ? $medicine->sentenceEn : $medicine->sentenceBn;
+    expect($sentence)->toContain('1+0+1')->toContain($locale === 'en' ? '30' : '৩০');
+
+    app(PrescriptionsSection::class)->export($this->person->id, $bundle = new ExportBundle);
+    $texts = ExportFile::build($this->person->refresh(), $bundle, CarbonImmutable::now())['texts'];
+    $dosage = json_decode($texts['data.json'], true, flags: JSON_THROW_ON_ERROR)['entry'][0]['resource']['dosageInstruction'][0];
+
+    // The sentence first, and the own words after it.
+    expect($dosage['text'])->toBe("{$sentence}\nWith a glass of water")
+        ->and($dosage['route']['text'])->toBe(RxText::in($locale, 'rx_paper.route.oral'))
+        ->and(strpos($texts['summary.html'], e($sentence)))->toBeInt()->toBeLessThan((int) strpos($texts['summary.html'], 'With a glass of water'));
+    foreach ([trim("{$medicine->name} {$medicine->strength}"), RxText::in($locale, 'rx_paper.route.oral'), app(LineText::class)->toSell($medicine, $locale), app(CourseDays::class)->of($signed)[0]->last,
+        'বেশি পানি খাবেন', 'Drink more water', $signed->followUpOn, 'CBC', 'In the morning', $signed->doctorDegrees, $signed->diagnosis] as $said) {
+        expect($texts['summary.html'])->toContain(e((string) $said));
+    }
+    foreach (MedicationReminder::query()->where('person_id', $this->person->id)->sole()->times_local as $time) {
+        expect($texts['summary.html'])->toContain(substr($time, 0, 5));
+    }
+})->with(['en', 'bn']);
+
+it('gives the sentence alone where the doctor wrote no own words', function (): void {
+    ($this->sign)();
+    $copy = ($this->copy)();
+
+    expect($copy['resources'][0]['dosageInstruction'][0]['text'])->toStartWith('1+0+1')->not->toContain("\n");
 });
 
 it('says that doctors keep notes, in every copy and in the same words, with a prescription and without one', function (): void {
