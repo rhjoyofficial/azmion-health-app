@@ -202,9 +202,13 @@ final class NoticeRules
 
         return match ($channel) {
             NotifyChannel::InApp => null,
-            NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count'] : [])],
-            // The alarm to our own phones says how many, nothing else (decision 34).
-            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...($templateKey === 'staff.danger_words' ? ['count'] : [])],
+            NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count', 'service'] : [])],
+            // The alarm to our own phones says how many, nothing else (decision 34), or which service of ours has stopped (plan-WP-26, 26g).
+            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...match ($templateKey) {
+                'staff.danger_words' => ['count'],
+                'staff.service_red', 'staff.service_well' => ['service'],
+                default => [],
+            }],
         };
     }
 

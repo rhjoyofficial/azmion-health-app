@@ -128,7 +128,12 @@ export class CallRoomStore {
             state,
             phase: 'outside',
             problem: null,
-            mine: { ...NOTHING_OPEN, pictureOn: page.consult.mode === 'video' },
+            mine: {
+                ...NOTHING_OPEN,
+                pictureOn:
+                    page.consult.mode === 'video' &&
+                    page.media.startsWithPicture,
+            },
             line: null,
             isBusy: false,
             isShut: false,

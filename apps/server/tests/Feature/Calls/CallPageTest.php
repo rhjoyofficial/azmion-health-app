@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\CallPagesContract;
 use Tests\Support\CallScene;
+use Tests\Support\MessageFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
@@ -41,7 +42,7 @@ it('gives the patient the page before the call: who will be there, and when', fu
         ->and([$props['role'], $props['isPatientSide'], $props['enoughMinutes'], $props['channel']])->toBe(['patient', true, null, "consults.{$this->scene->consultId}"])
         ->and($props['doctor']['name'])->toBe('Farhana Haque')->and($props['doctor']['bmdcNumber'])->toStartWith('SAMPLE-')
         ->and($props['patient'])->toBe(['name' => 'Rahima Begum', 'age' => null, 'sex' => null])
-        ->and($props['media'])->toBe(['lines' => 540, 'kbps' => 900, 'reconnectSeconds' => 20, 'maxPeople' => 6])
+        ->and($props['media'])->toBe(['lines' => 540, 'kbps' => 900, 'reconnectSeconds' => 20, 'maxPeople' => 6, 'startsWithPicture' => true])
         ->and([$props['urls']['token'], $props['urls']['start'], $props['urls']['ringAnswer'], $props['urls']['prescription']])->toBe(["{$this->side}/token", null, "{$this->side}/ring/answer", null])
         ->and($props['state'])->toMatchArray(['status' => 'waiting', 'isOver' => false, 'room' => null, 'waitsFor' => 'doctor', 'people' => [], 'me' => null, 'ring' => null, 'held' => null, 'doctor' => null]);
 });
@@ -67,6 +68,22 @@ it('tells the next doctor no more than first name and age before the patient has
 
     expect($props['patient'])->toBe(['name' => 'Rahima', 'age' => 36, 'sex' => null])->and($props['state']['doctor']['consentDue'])->toBeTrue()
         ->and((string) json_encode($props))->not->toContain('Begum');
+});
+
+it('begins without the camera for whoever saves data, as long as the office wants it so (FR-WEB-06)', function (): void {
+    ($this->asPatient)();
+    $starts = function (): bool {
+        app()->forgetScopedInstances();
+
+        return CallPagesContract::props($this->side)['media']['startsWithPicture'];
+    };
+    expect($starts())->toBeTrue();
+
+    MessageFixtures::setting('low_data.default_on', true);
+    expect($starts())->toBeFalse();
+
+    MessageFixtures::setting('low_data.video_off_by_default', false);
+    expect($starts())->toBeTrue();
 });
 
 it('gives a guest a page without an id of the person or of the booking', function (): void {

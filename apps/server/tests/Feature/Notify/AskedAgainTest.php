@@ -239,6 +239,7 @@ it('knows the texts that may name no thing, one by one', function (): void {
         'security.new_sign_in', 'security.own_second_step_reset', 'security.payout_account_changed', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
         'security.wallet_payout_asked',
         'staff.danger_words', 'staff.incident_waits', 'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
+        'staff.service_red', 'staff.service_well',
     ]);
 });
 

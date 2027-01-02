@@ -549,6 +549,24 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-26 part 26g: a service has stopped, and it is over again. To every admin in the app and by mail; for the call server and the
+     * website the same by SMS to the alarm phones (WATCH_SMS). The words for a dead database lie in lang/json/admin_system: these are
+     * then out of reach. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array WATCH = [
+        'staff.service_red' => ['একটি সার্ভিস ঠিকমতো চলছে না', '{{service}}: {{time}} থেকে সমস্যা। সার্ভার যিনি দেখেন তাঁকে জানান। "সিস্টেম" পাতায় দেখুন কী হয়েছে, আর আপনি দেখেছেন তা সেখানে জানান।', 'A service is not working', '{{service}}: in trouble since {{time}}. Tell the person who looks after the server. The page "System" shows what is wrong; say there that you have seen it.'],
+        'staff.service_well' => ['সার্ভিস আবার ঠিক আছে', '{{service}}: {{time}} থেকে যে সমস্যা ছিল তা শেষ। আপনার কিছু করতে হবে না।', 'The service works again', '{{service}}: the trouble that began at {{time}} is over. There is nothing for you to do.'],
+    ];
+
+    /** @var array<string, array{0: string, 1: string}> */
+    public const array WATCH_SMS = [
+        'staff.service_red' => ['{{brand}}: {{service}} {{time}} থেকে বন্ধ। সার্ভার যিনি দেখেন তাঁকে এখনই ফোন করুন।', '{{brand}}: {{service}} has been down since {{time}}. Call the person who looks after the server now.'],
+        'staff.service_well' => ['{{brand}}: {{service}} আবার চলছে।', '{{brand}}: {{service}} works again.'],
+    ];
+
+    /**
      * To the staff who read the message log (plan-WP-15 decision 6), in the app and by mail. {{pot}} is the name that the setting
      * `sms.daily_parts` gives it. As SECURITY.
      *
@@ -782,7 +800,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::BACKUPS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::EMERGENCY, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::BACKUPS, ...self::WATCH, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::EMERGENCY, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -790,12 +808,12 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS, ...self::NOTICE_SMS] as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS, ...self::NOTICE_SMS, ...self::WATCH_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
         }
-        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::BACKUPS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::BACKUPS, ...self::WATCH, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }

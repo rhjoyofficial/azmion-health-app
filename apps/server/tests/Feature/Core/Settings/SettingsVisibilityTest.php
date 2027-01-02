@@ -74,6 +74,12 @@ const VISIBILITY_MONEY_KEYS = [
     'coupons.enabled', 'tokens.max_earn_bp', 'tokens.returned_min_days', 'perks.doctor_signal',
 ];
 
+/** What no code reads yet stands on no page for anybody, whatever rights they hold (plan-WP-26 decision 4). */
+const VISIBILITY_OFF_THE_PAGE = [
+    'consult.types', 'payments.gateway_fee_on_refund', 'support.first_reply_hours', 'notifications.lock_screen_detail', 'api.v1_sunset_days',
+    'doctor.live_transcript', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds', 'ai.live_batch_ms', 'ai.adapter.stt_live', 'ai.adapter.ocr', 'vault.ocr',
+];
+
 /** The 14 sample logins: roles held (ADM also holds ML, CR-02) and the surface each signs in on. */
 const VISIBILITY_LOGINS = [
     'PAT' => [['PAT'], 'patient_web'], 'FAD' => [['FAD'], 'patient_web'], 'CG' => [['CG'], 'patient_web'],
@@ -108,6 +114,9 @@ function visibilityLogin(array $roles): User
  */
 function visibilityExpected(string $login, string $key): array
 {
+    if (in_array($key, VISIBILITY_OFF_THE_PAGE, true)) {
+        return [false, false, false, false];
+    }
     $ml = in_array($key, VISIBILITY_ML_KEYS, true);
     $mlHistory = $ml && ! in_array($key, VISIBILITY_ML_SENSITIVE, true);
     $ce = in_array($key, VISIBILITY_CE_KEYS, true);
@@ -172,12 +181,12 @@ it('answers every definition for every sample login exactly as the hand-written 
         $counts['listed'] += (int) $actual[3];
     }
 
-    $all = SettingDefinition::query()->count();
+    $all = SettingDefinition::query()->count() - count(VISIBILITY_OFF_THE_PAGE);
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 41, 'edit' => 41, 'history' => 39, 'listed' => 41],
+        'ML' => ['value' => 38, 'edit' => 38, 'history' => 36, 'listed' => 38],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 72, 'edit' => 0, 'history' => 0, 'listed' => 72],
+        'FIN' => ['value' => 71, 'edit' => 0, 'history' => 0, 'listed' => 71],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

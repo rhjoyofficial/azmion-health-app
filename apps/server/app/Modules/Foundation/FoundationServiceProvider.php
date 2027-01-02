@@ -11,6 +11,7 @@ use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\Retention\RetentionRule;
+use App\Core\Health\HealthCheck;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
@@ -27,6 +28,7 @@ use App\Modules\Foundation\Console\BackupFiles;
 use App\Modules\Foundation\Console\RestoreCheckCommand;
 use App\Modules\Foundation\Console\RestoreDoorCommand;
 use App\Modules\Foundation\Console\RestoreReplay;
+use App\Modules\Foundation\Console\WatchServices;
 use App\Modules\Foundation\DataRights\StaffDataSection;
 use App\Modules\Foundation\Fraud\DeviceLogins;
 use App\Modules\Foundation\Fraud\FraudRule;
@@ -57,9 +59,11 @@ use App\Modules\Foundation\Support\PartnerDisplayNames;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Foundation\Support\RoleScopeTargets;
 use App\Modules\Foundation\Support\StaffDisplayNames;
+use App\Modules\Foundation\Watch\Probes;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -107,6 +111,13 @@ final class FoundationServiceProvider extends ServiceProvider
         // plan-WP-25 decision 21: what the night looks for. Perks adds its own.
         $this->app->tag([ManyAccountsOnOneDevice::class], FraudRule::TAG);
         $this->app->tag([MarkedDevices::class], DeviceLogins::TAG);
+        // plan-WP-26 part 26g: what the watch looks at, the database first.
+        $this->app->bind(Probes::class, function (Application $app): Probes {
+            /** @var list<class-string<HealthCheck>> $classes */
+            $classes = array_values(array_diff([...config()->array('health.checks'), ...config()->array('health.watch.more')], config()->array('health.watch.not')));
+
+            return new Probes(array_map(fn (string $class): HealthCheck => $app->make($class), $classes));
+        });
     }
 
     public function boot(): void
@@ -123,7 +134,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->renderRefusedTokens();
         $this->loadRoutes();
         if ($this->app->runningInConsole()) {
-            $this->commands([AdminBack::class, AdminFirst::class, BackupBegin::class, BackupEnd::class, BackupFiles::class, RestoreCheckCommand::class, RestoreDoorCommand::class, RestoreReplay::class]);
+            $this->commands([AdminBack::class, AdminFirst::class, BackupBegin::class, BackupEnd::class, BackupFiles::class, RestoreCheckCommand::class, RestoreDoorCommand::class, RestoreReplay::class, WatchServices::class]);
         }
     }
 

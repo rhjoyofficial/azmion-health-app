@@ -22,6 +22,7 @@ use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\RealPatientsNeedEveryEraser;
 use App\Core\Settings\Checks\RecordingFloorBelowVideoFloor;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\RxCheckAddress;
@@ -47,6 +48,7 @@ use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
+use App\Modules\Perks\Models\BionicLink;
 use App\Modules\Prescriptions\Enums\DoseUnit;
 use App\Modules\Prescriptions\Settings\RxNumbers;
 use App\Modules\Services\Settings\AnswerHoursInOrder;
@@ -115,6 +117,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         RecordingFloorBelowVideoFloor::class, ConsultWindowCoversFollowUp::class,
         QueueWaitAllowsThreeOffers::class, UploadTargetBelowOriginal::class, MobileIdleWithinMaxDays::class,
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
+        // plan-WP-26 part 9: no data of real people where nobody has built the way to delete it.
+        RealPatientsNeedEveryEraser::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, AlarmPhones::class, SemanticVersions::class,
         DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, DoctorSignalNumbers::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
@@ -282,6 +286,17 @@ it('refuses sample mode off while a sample doctor is bookable (check 11, R9)', f
     crossCheckRefused('system.sample_mode', false, 'cannot be switched off while 1 sample doctor(s) are bookable');
 
     DB::table('doctors')->where('id', $doctor->id)->update(['is_bookable' => false]);
+    crossCheckSave('system.sample_mode', false);
+
+    expect($this->settings->bool('system.sample_mode'))->toBeFalse();
+});
+
+it('refuses sample mode off while a table without an eraser holds a row (plan-WP-26 part 9)', function (): void {
+    $link = BionicLink::factory()->create();
+
+    crossCheckRefused('system.sample_mode', false, 'cannot be switched off while these tables hold rows that nothing could delete for a person: bionic_links');
+
+    $link->newQuery()->whereKey($link->getKey())->delete();
     crossCheckSave('system.sample_mode', false);
 
     expect($this->settings->bool('system.sample_mode'))->toBeFalse();

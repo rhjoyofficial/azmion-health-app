@@ -22,6 +22,7 @@ use App\Modules\AI\RuleData\HelperTopicEntries;
 use App\Modules\AI\RuleData\MedicineExplanationEntries;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\AI\Settings\VendorModeIsTheCeiling;
+use App\Modules\AI\Support\HearsCalls;
 use App\Modules\AI\Support\LinkOfCase;
 use App\Modules\AI\Work\BriefWork;
 use App\Modules\AI\Work\ConsultDraftWork;
@@ -36,6 +37,7 @@ use App\Modules\Booking\Events\BookingConfirmed;
 use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Events\VisitWordsChanged;
 use App\Modules\Booking\Events\VisitWordsPurged;
+use App\Modules\Calls\Contracts\AiInCall;
 use App\Modules\Calls\Events\ConsentTakenBack;
 use App\Modules\Calls\Events\RecordingFinished;
 use App\Modules\Calls\Events\RecordingPieceSealed;
@@ -52,6 +54,7 @@ final class AIServiceProvider extends ServiceProvider
     {
         $this->app->tag([AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class], SettingsService::CROSS_CHECKS);
         $this->app->bind(VisitBrief::class, ShowBrief::class);
+        $this->app->bind(AiInCall::class, HearsCalls::class);
         $this->app->bind(AidsOfCase::class, LinkOfCase::class);
         $this->app->tag([AiDraftsSection::class, ChatsSection::class], PersonDataRegistry::SECTIONS);
         $this->app->tag([HelperUses::class], UsesHealthRecord::TAG);

@@ -207,6 +207,8 @@ describe('ops tables', function (): void {
         'a later file that names none' => ['deletion_shipments', ['number' => 2, 'until' => now(), 'rows' => 0, 'sha256' => str_repeat('a', 64)], 'deletion_shipments_number_check'],
         'a hash that is none' => ['deletion_shipments', ['number' => 1, 'until' => now(), 'rows' => 0, 'sha256' => 'abc'], 'deletion_shipments_sha256_check'],
         'service' => ['service_checks', ['service' => 'My SQL', 'checked_at' => now(), 'ok' => true], 'service_checks_service_check'],
+        'an alarm of no service' => ['service_alarms', ['service' => 'My SQL', 'started_at' => now()], 'service_alarms_service_check'],
+        'an alarm that ends before it begins' => ['service_alarms', ['service' => 'calls', 'started_at' => now(), 'ended_at' => now()->subMinute()], 'service_alarms_ended_check'],
         'fraud score' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
             'score' => 101, 'details' => '{}', 'status' => 'open'], 'fraud_signals_score_check'],
         'fraud status' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
@@ -299,4 +301,18 @@ describe('restoring a revoked role (verifier round 2)', function (): void {
 
         schemaRefuses(fn () => $grant->update(['revoked_at' => null]), 'role DOC needs a staff account');
     });
+});
+
+it('has one open alarm for each service, and says of each message whom it reached (plan-WP-26 part 26g)', function (): void {
+    $alarm = ['service' => 'calls', 'started_at' => now()];
+    DB::table('service_alarms')->insert([$alarm + ['ended_at' => now()], ['service' => 'mail', 'ended_at' => null] + $alarm]);
+    DB::table('service_alarms')->insert($alarm);
+    schemaRefuses(fn () => DB::table('service_alarms')->insert($alarm), 'service_alarms_one_open_unique');
+
+    $told = ['service_alarm_id' => DB::table('service_alarms')->where('service', 'mail')->value('id'), 'what' => 'red', 'way' => 'sms', 'outcome' => 'sent', 'told_at' => now()];
+    schemaRefuses(fn () => DB::table('service_alarm_notices')->insert($told), 'service_alarm_notices_phone_check');
+    schemaRefuses(fn () => DB::table('service_alarm_notices')->insert(['way' => 'letter'] + $told), 'service_alarm_notices_way_check');
+    DB::table('service_alarm_notices')->insert($told + ['phone_mask' => '*******0001']);
+    DB::table('service_alarms')->where('service', 'mail')->delete();
+    expect(DB::table('service_alarm_notices')->count())->toBe(0);
 });

@@ -31,6 +31,7 @@ The **very first** release: do part B before part A.
 
    The third one makes the months of the large tables for two years ahead. The app cannot make one, and **without its month nothing can be written into the audit log**. No release for a year: run this line alone, it harms nobody. The first two end with `DONE` on every line. The second one brings new settings, rights and words. It makes no logins and can run again. **An error:** part D, now.
 8. **Start:** `dc up -d`, then `docker tag dorodi-app:<new> dorodi-app:current` (the weekly restore works with that name), then `dc ps`: all `Up`, none `Restarting`. `art restore:door --start; echo $?` says `0`. `art horizon:status` says `running`.
+   From `art down` to `art up` the watch is silent on purpose ([watch.md](watch.md)). Forget step 9, and only the watcher outside tells you.
 9. **Open:** `art up`
 10. **Look for ten minutes:** the website, one sign-in with a code, one booking up to the page of the bank, the health page all green, `art queue:failed` says none, `dc logs --since 10m app horizon | grep -ci error` says `0` or something you know.
 11. Write into the release book: when shut, when open, what was strange.
