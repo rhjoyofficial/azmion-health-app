@@ -32,6 +32,8 @@
     "referrals.book": "Choose a time",
     "referrals.booking": "See the consult",
     "referrals.to_gone": "This cannot be booked now. Look again later, or call our office.",
+    "referrals.field_note.referral": "{doctor} asked you to see a doctor of this field: {field}. The price is that of a normal consult.",
+    "referrals.field_note.second_opinion": "{doctor} asked you to get a second opinion from a doctor of this field: {field}. The price is that of a normal consult.",
     "referrals.note.referral": "{doctor} asked you to see this doctor. The price is that of a normal consult.",
     "referrals.note.second_opinion": "{doctor} asked you to get a second opinion. The price is that of a normal consult.",
     "referrals.nameless": "Your doctor",
