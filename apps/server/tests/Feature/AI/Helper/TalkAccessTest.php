@@ -101,3 +101,17 @@ it('reads a long talk in pages of fifty', function (): void {
 
     expect([count($new['lines']), $new['hasMore'], $new['lines'][49]['text']])->toBe([50, true, 'Line 60'])->and([count($old['lines']), $old['hasMore'], $old['lines'][0]['text']])->toBe([10, false, 'Line 1']);
 });
+
+it('loses no line when many were written in one moment', function (): void {
+    $talkId = $this->scene->open();
+    $at = now()->addMinute();
+    $ids = array_map(static fn (int $n): string => sprintf('01980000-0000-7000-8000-%012d', $n), range(1, 60));
+    foreach (array_reverse($ids) as $id) {
+        DB::table('ai_chat_messages')->insert(['id' => $id, 'session_id' => $talkId, 'role' => 'user', 'body_enc' => encrypt('One of many', false), 'sent_at' => $at]);
+    }
+    $new = $this->scene->call('GET', "talks/{$talkId}")->json();
+    $old = $this->scene->call('GET', "talks/{$talkId}?before={$new['lines'][0]['id']}")->json();
+
+    expect($new['hasMore'])->toBeTrue()->and($old['hasMore'])->toBeFalse()
+        ->and([...array_column($old['lines'], 'id'), ...array_column($new['lines'], 'id')])->toBe($ids);
+});
