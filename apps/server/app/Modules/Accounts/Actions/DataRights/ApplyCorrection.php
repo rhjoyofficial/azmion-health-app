@@ -72,7 +72,7 @@ final class ApplyCorrection
             }
             $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
             $this->birthDate->assertPossible($birth);
-            $this->ages->assertStillFits($person, $birth);
+            $this->ages->assertStillFits($person, $birth, null);
             if ($person->user_id !== null) {
                 $this->birthDate->assertOwnAccountAge($birth);
             } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {

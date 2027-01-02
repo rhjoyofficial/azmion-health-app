@@ -88,7 +88,8 @@ final class AddDependant
             $this->families->manager($actor, $groupId);
 
             $holder = (string) FamilyMember::query()->where('family_group_id', $groupId)->where('member_role', 'holder')->whereNull('left_at')->value('person_id');
-            if (! in_array($relationship, $this->ages->allowed($birth, $holder), true)) {
+            // With a code a health worker sends the form for the holder, and it is the worker who reads the answer.
+            if (! in_array($relationship, $this->ages->allowed($birth, $holder, $codeId === null ? $actor->id : null), true)) {
                 throw new AccountsProblem('relationship_age', 422, 'relationship');
             }
 

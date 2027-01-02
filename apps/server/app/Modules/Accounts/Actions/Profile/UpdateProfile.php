@@ -70,7 +70,7 @@ final class UpdateProfile
             if (isset($changed['birth_date'])) {
                 $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
                 $this->birthDate->assertPossible($birth);
-                $this->ages->assertStillFits($person, $birth);
+                $this->ages->assertStillFits($person, $birth, $actor->id);
                 if ($person->user_id === $actor->id) {
                     $this->birthDate->assertOwnAccountAge($birth);
                 } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {

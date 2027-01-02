@@ -31,10 +31,10 @@ final readonly class HelpedTexts
             : null;
     }
 
-    /** @return list<string> what the person can be to the holder by the ages of the two; the worker never reads how old the holder is */
+    /** @return list<string> what the person can be to the holder by the years of birth of the two; the worker never reads how old the holder is */
     public function relationships(string $holderPersonId, string $birthDate): array
     {
-        return array_map(fn (Relationship $one): string => $one->value, $this->ages->allowed(CarbonImmutable::parse($birthDate, 'UTC'), $holderPersonId));
+        return array_map(fn (Relationship $one): string => $one->value, $this->ages->allowed(CarbonImmutable::parse($birthDate, 'UTC'), $holderPersonId, null));
     }
 
     /** @return list<array{id: string, name: string}> the other adults in the family of the holder of the number, who will see a dependant too */
