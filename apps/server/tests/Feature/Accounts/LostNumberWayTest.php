@@ -22,8 +22,9 @@ it('names the way on the sign-in and on Forgot PIN, before and after the code wa
         if ($step === 'code') {
             PeopleFixtures::form('post', "{$page}/code", ['phone' => FlowsFixtures::phone()], $page)->assertRedirect();
         }
+        // The helper takes `problem` off every page as a shared prop.
         [$shown, $sent] = PeopleFixtures::page($page);
-        expect($shown)->toBe($component)->and($sent['step'])->toBe($step)->and(AuthPagesContract::mismatches($props, $sent))->toBe([])
+        expect($shown)->toBe($component)->and($sent['step'])->toBe($step)->and(AuthPagesContract::mismatches($props, $sent + ['problem' => null]))->toBe([])
             ->and($sent['actions']['lostNumber'] ?? null)->toBe('/app/lost-number');
     }
 

@@ -36,8 +36,9 @@ afterEach(function (): void {
 function w26nShown(User $user, string $url = '/app/settings/security'): ?array
 {
     PeopleFixtures::web($user);
+    // The helper takes `problem` off every page as a shared prop.
     [$component, $props] = PeopleFixtures::page($url);
-    expect($component)->toBe('patient/settings/security')->and(AuthPagesContract::mismatches('SecurityPageProps', $props))->toBe([])
+    expect($component)->toBe('patient/settings/security')->and(AuthPagesContract::mismatches('SecurityPageProps', $props + ['problem' => null]))->toBe([])
         ->and(array_key_exists('numberMove', $props))->toBeTrue();
 
     return $props['numberMove'];
