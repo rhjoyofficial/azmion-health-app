@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\DoctorPortal\Http\Controllers;
 
+use App\Core\Reports\Sight;
 use App\Modules\DoctorPortal\Actions\Numbers\ReadNumbers;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Foundation\Support\PermissionSet;
@@ -17,8 +18,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** The numbers of a doctor: the own ones on the console, and those of anybody for the roles of the office that may see all (spec/03 M10). */
 final class NumbersController
 {
-    /** Letter A of `doctor_portal.performance.read`; every other role with the key sees the own numbers only. */
-    private const array SEES_ALL = ['ML', 'ADM', 'APR'];
+    /** Letter A of `doctor_portal.performance.read`; every other role with the key sees the own numbers only. The approver sees no small one. */
+    private const array ROWS = ['ML', 'ADM'];
+
+    private const array SUMS = ['APR'];
 
     public function own(Request $request, ReadNumbers $read): Response
     {
@@ -29,12 +32,13 @@ final class NumbersController
 
     public function ofDoctor(Request $request, string $doctor, ReadNumbers $read, PermissionSet $permissions): Response
     {
-        $name = array_intersect(self::SEES_ALL, $permissions->rolesFor(SignedInUser::of($request))) === [] ? null
+        $sight = Sight::of($permissions->rolesFor(SignedInUser::of($request)), self::ROWS, self::SUMS);
+        $name = $sight === null ? null
             : DB::table('doctors')->where('id', strtolower($doctor))->whereNotNull('approved_at')->value('full_name');
         if (! is_string($name)) {
             throw new NotFoundHttpException;
         }
 
-        return Inertia::render('admin/doctors/performance', ['name' => $name, 'back' => '/admin/doctors/'.strtolower($doctor), 'numbers' => $read->handle(strtolower($doctor))]);
+        return Inertia::render('admin/doctors/performance', ['name' => $name, 'back' => '/admin/doctors/'.strtolower($doctor), 'numbers' => $read->handle(strtolower($doctor), $sight === Sight::Sums)]);
     }
 }

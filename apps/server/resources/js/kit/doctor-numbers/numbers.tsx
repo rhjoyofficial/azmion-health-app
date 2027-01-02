@@ -36,6 +36,13 @@ export function DoctorNumbers({ numbers }: { numbers: WorkNumbers }) {
                     </p>
                 </AdminCard>
             )}
+            {numbers.hiddenUnder === null ? null : (
+                <p className="text-label text-text-secondary">
+                    {t('work_numbers.hidden_hint', {
+                        count: numbers.hiddenUnder,
+                    })}
+                </p>
+            )}
             <p className="text-label text-text-secondary">
                 {t('work_numbers.counted', {
                     time: format.dateTime(numbers.countedAt),
@@ -47,9 +54,14 @@ export function DoctorNumbers({ numbers }: { numbers: WorkNumbers }) {
 
 function Span({ span }: { span: WorkNumbersSpan }) {
     const { t } = useI18n();
+    const told = (count: number | null) => count ?? t('work_numbers.hidden');
     const minutes = (seconds: number | null) =>
         seconds === null
-            ? t('work_numbers.none')
+            ? t(
+                  span.consults === null
+                      ? 'work_numbers.hidden'
+                      : 'work_numbers.none',
+              )
             : t('work_numbers.minutes', { count: Math.round(seconds / 60) });
 
     return (
@@ -57,7 +69,7 @@ function Span({ span }: { span: WorkNumbersSpan }) {
             <StatTile
                 trend={null}
                 label={t('work_numbers.consults')}
-                value={span.consults}
+                value={told(span.consults)}
             />
             <StatTile
                 trend={null}
@@ -72,7 +84,7 @@ function Span({ span }: { span: WorkNumbersSpan }) {
             <StatTile
                 trend={null}
                 label={t('work_numbers.no_shows')}
-                value={span.noShows}
+                value={told(span.noShows)}
             />
         </div>
     );

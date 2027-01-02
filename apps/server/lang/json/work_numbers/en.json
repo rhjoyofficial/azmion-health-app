@@ -10,6 +10,8 @@
     "work_numbers.wait": "Average wait of the patient",
     "work_numbers.no_shows": "Patients who did not come",
     "work_numbers.none": "No consult yet",
+    "work_numbers.hidden": "Not shown",
+    "work_numbers.hidden_hint": "\"Not shown\" stands where a number would tell of fewer than {count} people.",
     "work_numbers.minutes": "{count} min",
     "work_numbers.stars": "Stars from patients",
     "work_numbers.stars_hint": "The same average that patients see on the website. It changes once a month at most.",

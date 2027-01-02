@@ -10,6 +10,8 @@
     "work_numbers.wait": "রোগীর গড় অপেক্ষা",
     "work_numbers.no_shows": "যে রোগীরা আসেননি",
     "work_numbers.none": "এখনও কোনো পরামর্শ নেই",
+    "work_numbers.hidden": "দেখানো হয় না",
+    "work_numbers.hidden_hint": "“দেখানো হয় না” মানে: সংখ্যাটি {count} জনের কম মানুষের কথা বলে দিত।",
     "work_numbers.minutes": "{count} মিনিট",
     "work_numbers.stars": "রোগীদের দেওয়া তারা",
     "work_numbers.stars_hint": "রোগীরা ওয়েবসাইটে যে গড় দেখেন, এখানেও সেটিই। মাসে একবারের বেশি বদলায় না।",

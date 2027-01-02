@@ -92,4 +92,5 @@ export const numbers: WorkNumbers = {
     },
     stars: null,
     countedAt: '2027-01-15T06:00:00Z',
+    hiddenUnder: null,
 };

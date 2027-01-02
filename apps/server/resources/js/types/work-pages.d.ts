@@ -398,11 +398,12 @@ export type WorkChat = WorkChatTimes & {
 export type WorkChatPage = { chat: WorkChat };
 
 export type WorkNumbersSpan = {
-    consults: number;
+    /** Null, as `noShows`: too small for this reader. */
+    consults: number | null;
     /** Averages over the consults; null without one. */
     waitSeconds: number | null;
     lengthSeconds: number | null;
-    noShows: number;
+    noShows: number | null;
 };
 
 export type WorkNumbers = {
@@ -411,6 +412,8 @@ export type WorkNumbers = {
     /** The number of the public. Null: patients give no stars. `average` null: the public sees none yet, it takes `fewest`. */
     stars: { average: number | null; fewest: number } | null;
     countedAt: string;
+    /** For somebody who reads sums only: no number under this one is told. */
+    hiddenUnder: number | null;
 };
 
 /** component `console/performance/index` */

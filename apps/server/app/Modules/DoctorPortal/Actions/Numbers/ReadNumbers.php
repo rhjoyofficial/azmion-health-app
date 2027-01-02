@@ -22,8 +22,11 @@ final readonly class ReadNumbers
 
     public function __construct(private DayNumbers $numbers, private SettingsService $settings, private RatingOf $ratings, private Clock $clock) {}
 
-    /** @return array<string, mixed> WorkNumbers */
-    public function handle(string $doctorId): array
+    /**
+     * @param  bool  $isSums  for somebody who reads sums and nobody: no number that tells of fewer than the smallest group (RL-12)
+     * @return array<string, mixed> WorkNumbers
+     */
+    public function handle(string $doctorId, bool $isSums = false): array
     {
         $now = $this->clock->now();
         $today = $this->numbers->of($doctorId, $now);
@@ -35,7 +38,9 @@ final readonly class ReadNumbers
             $spans[$name] = self::span($rows);
         }
 
-        return ['spans' => $spans, 'stars' => $this->stars($doctorId), 'countedAt' => $now->toIso8601ZuluString()];
+        $min = $isSums ? $this->settings->int('reports.min_cell_size') : null;
+
+        return ['spans' => $min === null ? $spans : self::withoutSmall($spans, $min), 'stars' => $this->stars($doctorId), 'countedAt' => $now->toIso8601ZuluString(), 'hiddenUnder' => $min];
     }
 
     /**
@@ -50,6 +55,33 @@ final readonly class ReadNumbers
             'lengthSeconds' => self::average($rows, 'avg_duration_s'),
             'noShows' => self::sum($rows, 'no_shows'),
         ];
+    }
+
+    /**
+     * Today lies in the 7 days and those in the 30: a number stands there when neither it nor what it has more than the last one that is
+     * shown is small. The averages go with their consults.
+     *
+     * @param  array<string, array{consults: int, waitSeconds: int|null, lengthSeconds: int|null, noShows: int}>  $spans  from the shortest
+     * @return array<string, array{consults: int|null, waitSeconds: int|null, lengthSeconds: int|null, noShows: int|null}>
+     */
+    private static function withoutSmall(array $spans, int $min): array
+    {
+        $shown = ['consults' => 0, 'noShows' => 0];
+        foreach ($spans as $name => $span) {
+            foreach (array_keys($shown) as $what) {
+                $more = $span[$what] - $shown[$what];
+                if ($more > 0 && $more < $min) {
+                    $spans[$name][$what] = null;
+                } else {
+                    $shown[$what] = $span[$what];
+                }
+            }
+            if ($spans[$name]['consults'] === null) {
+                $spans[$name] = [...$spans[$name], 'waitSeconds' => null, 'lengthSeconds' => null];
+            }
+        }
+
+        return $spans;
     }
 
     /** @return array{average: float|null, fewest: int}|null null while patients give no stars; `average` null while the public sees none */
