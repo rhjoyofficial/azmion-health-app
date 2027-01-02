@@ -8,6 +8,7 @@ import {
     Clapperboard,
     FlaskConical,
     FolderHeart,
+    MailOpen,
     MessageCircle,
     Pill,
     Sparkles,
@@ -46,6 +47,7 @@ const waitIcons: Record<HomeWait['key'], LucideIcon> = {
     dues: Wallet,
     referrals: Stethoscope,
     follow_up: CalendarDays,
+    invitation: MailOpen,
     notice: Bell,
     profile: UserRound,
 };

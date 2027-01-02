@@ -40,6 +40,7 @@
     "home.waits.dues": "Still to pay: {taka}",
     "home.waits.referrals": "Your doctor asks you to see another doctor",
     "home.waits.follow_up": "Your doctor asked you to come again by {date}",
+    "home.waits.invitation": "Invitations waiting for your answer: {count}",
     "home.waits.notice": "News: {title}",
     "home.waits.profile": "Your profile is {count}% complete. Fill in the rest.",
     "home.waits.unread": "Some of this could not be shown just now.",

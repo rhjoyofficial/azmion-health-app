@@ -16,6 +16,7 @@
     "auth.pin_mismatch": "The two PINs do not match",
     "auth.pin_too_easy": "This PIN is easy to guess. Choose another",
     "auth.forgot_pin": "Forgot PIN?",
+    "auth.lost_number": "I lost my old number",
     "auth.account_locked_minutes": "Account locked for {m} minutes",
     "auth.totp_code": "Authenticator app code",
     "auth.use_recovery_code": "Use a recovery code",

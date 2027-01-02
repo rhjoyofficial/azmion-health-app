@@ -36,6 +36,19 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.own_account_move_done' => ['bn' => 'রেকর্ড এখন নিজের অ্যাকাউন্টে আছে', 'en' => 'A record is now in its owner\'s account'],
     ];
 
+    /**
+     * New words of texts whose first version said something that is not so. WP-26, finding 62: the button to stop a number move has a
+     * page now, and the notice calls both by the name that stands there.
+     *
+     * @var array<string, array{bn: string, en: string}>
+     */
+    private const array NEW_BODIES = [
+        'accounts.phone_move_requested' => [
+            'bn' => 'কেউ আপনার অ্যাকাউন্ট অন্য একটি ফোন নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই অ্যাপের নিরাপত্তা পাতায় গিয়ে "এটি আমি করিনি" চাপুন।',
+            'en' => 'Someone asked to move your account to another phone number. If this was not you, open Security in the app and press "This was not me" now.',
+        ],
+    ];
+
     /** @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body] */
     public const array SECURITY = [
         'security.new_sign_in' => ['নতুন ডিভাইসে সাইন ইন', '{{device}} থেকে আপনার অ্যাকাউন্টে সাইন ইন হয়েছে। আপনি না হলে ডিভাইসটি সাইন আউট করুন।', 'New sign-in', 'Your account was signed in on {{device}}. If this was not you, sign that device out.'],
@@ -838,14 +851,15 @@ final class NotificationTemplateSeeder extends Seeder
 
     /**
      * plan-WP-15 decision 5: no text holds our name as letters, so a new name is in every message at once; and decision 16: no title
-     * names a person. Where our own first version still stands with one of them, the new words become the next free version: somebody may
-     * have a draft with a newer number already, and it stays as it is. A text that somebody has changed since is left alone.
+     * names a person; and the words of NEW_BODIES. Where our own first version still stands with one of them, the new words become the
+     * next free version: somebody may have a draft with a newer number already, and it stays as it is. A text that somebody has changed
+     * since is left alone.
      */
     private function replaceOldTexts(): void
     {
         $old = DB::table('notification_templates')->where('version', 1)->where('status', 'published')->where('edited_by', NotificationTemplate::SEEDED_BY)
             ->where(fn ($q) => $q->where('body', '~', implode('|', self::OUR_NAME))->orWhere('title', '~', implode('|', self::OUR_NAME))
-                ->orWhere(fn ($title) => $title->where('channel', 'in_app')->whereIn('key', array_keys(self::TITLES_WITHOUT_A_NAME))))->get();
+                ->orWhere(fn ($title) => $title->where('channel', 'in_app')->whereIn('key', [...array_keys(self::TITLES_WITHOUT_A_NAME), ...array_keys(self::NEW_BODIES)])))->get();
         foreach ($old as $row) {
             DB::transaction(function () use ($row): void {
                 // Somebody else may have published a newer text since the list was read: then there is nothing left to do.
@@ -857,7 +871,7 @@ final class NotificationTemplateSeeder extends Seeder
                 DB::table('notification_templates')->insert([
                     ...$text, 'version' => (int) DB::table('notification_templates')->where($text)->max('version') + 1, 'status' => 'published',
                     'title' => ($row->channel === 'in_app' ? self::TITLES_WITHOUT_A_NAME[$row->key][$row->locale] ?? null : null) ?? ($row->title === null ? null : str_replace(self::OUR_NAME, '{{brand}}', $row->title)),
-                    'body' => str_replace(self::OUR_NAME, '{{brand}}', $row->body),
+                    'body' => ($row->channel === 'in_app' ? self::NEW_BODIES[$row->key][$row->locale] ?? null : null) ?? str_replace(self::OUR_NAME, '{{brand}}', $row->body),
                     'edited_by' => NotificationTemplate::SEEDED_BY, 'created_at' => DB::raw('now()'), 'updated_at' => DB::raw('now()'),
                 ]);
             });
