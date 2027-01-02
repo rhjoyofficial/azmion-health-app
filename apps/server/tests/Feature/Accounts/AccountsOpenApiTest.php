@@ -204,7 +204,7 @@ it('describes the own account and the profiles', function (): void {
     $wife = PeopleFixtures::adult($group, PeopleFixtures::patient('Salma Ali')[1]);
     $rows = collect(oapCall($user, 'get', '/families/mine', 200)->json('data.0.members'))->keyBy('id');
     expect($rows[$wife->id]['sees_dependants'])->toBeTrue()->and($rows[$wife->id]['grown_up'])->toBeFalse();
-    $grown = ['birth_date' => '1950-02-01', 'declaration' => true, 'versions' => ['dependant_permission' => 2]];
+    $grown = ['birth_date' => '2000-02-01', 'declaration' => true, 'versions' => ['dependant_permission' => 2]];
     oapCall($user, 'patch', '/profiles/{id}', 409, $grown, ['id' => $child->id], ['If-Match' => PeopleFixtures::version($child->refresh())]);
     oapCall($user, 'patch', '/profiles/{id}', 200, [...$grown, 'seen_by' => [$wife->id]], ['id' => $child->id], ['If-Match' => PeopleFixtures::version($child->refresh())]);
     $row = collect(oapCall($user, 'get', '/families/mine', 200)->json('data.0.members'))->firstWhere('person_id', $child->id);

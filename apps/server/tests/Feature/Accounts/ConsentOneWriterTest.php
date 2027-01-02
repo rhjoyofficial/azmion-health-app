@@ -171,7 +171,7 @@ it('writes the declaration of a changed birth date through it, the words that we
     $child = PeopleFixtures::dependant(PeopleFixtures::group($karim));
     PeopleFixtures::web($user);
 
-    PeopleFixtures::form('put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/1960', 'version' => PeopleFixtures::version($child),
+    PeopleFixtures::form('put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/2000', 'version' => PeopleFixtures::version($child),
         'declaration' => true, 'versions' => ['dependant_permission' => 2], 'shownLocale' => $shown])->assertSessionHasNoErrors();
 
     expect(cowRows($child->id))->toBe([['dependant_permission', 'given', $shown]])
@@ -187,7 +187,7 @@ it('refuses a consent that does not say in which language its text was read, and
     [$method, $url, $body] = match ($form) {
         'a new dependant' => ['post', '/app/family/dependants', cowDependant()],
         'a caregiver' => ['post', "/app/people/{$child->id}/caregivers", cowCaregiver($other)],
-        default => ['put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/1960', 'version' => PeopleFixtures::version($child),
+        default => ['put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/2000', 'version' => PeopleFixtures::version($child),
             'declaration' => true, 'versions' => ['dependant_permission' => 2]]],
     };
 
@@ -222,7 +222,7 @@ it('keeps the texts from being published while a consent on them is written', fu
         'a link' => [$patient, 'delete', "/app/caregiver-links/{$link->id}", [], 'caregiver_link'],
         'a member' => [$adult, 'post', "/app/invitations/{$invitation->id}/accept",
             ['code' => $code, 'ticks' => ['family_membership' => true], 'versions' => ['family_membership' => 1], 'shownLocale' => 'bn'], 'family_membership'],
-        default => [$patient, 'put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/1960', 'version' => PeopleFixtures::version($child),
+        default => [$patient, 'put', "/app/people/{$child->id}/profile", ['birth_date' => '01/02/2000', 'version' => PeopleFixtures::version($child),
             'declaration' => true, 'versions' => ['dependant_permission' => 2], 'shownLocale' => 'bn'], 'dependant_permission'],
     };
     PeopleFixtures::web($who, stepUp: true);

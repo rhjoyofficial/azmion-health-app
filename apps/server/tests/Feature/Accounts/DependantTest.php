@@ -239,7 +239,7 @@ describe('a grown-up dependant is seen by every adult of the family', function (
         $tuni = Person::query()->where('display_name', 'Tuni')->sole();
         [$component, $props] = PeopleFixtures::page("/app/people/{$tuni->id}");
         expect(AccountsPagesContract::mismatches($component, $props))->toBe([])->and($props['seenBy'])->toBe([['id' => $this->wife->id, 'name' => 'Salma Ali']]);
-        $save = fn (array $seenBy) => PeopleFixtures::form('put', "/app/people/{$tuni->id}/profile", ['birth_date' => '01/02/1950', 'version' => PeopleFixtures::version($tuni),
+        $save = fn (array $seenBy) => PeopleFixtures::form('put', "/app/people/{$tuni->id}/profile", ['birth_date' => '01/02/2000', 'version' => PeopleFixtures::version($tuni),
             'declaration' => true, 'versions' => ['dependant_permission' => 2], 'seen_by' => $seenBy]);
 
         expect(PeopleFixtures::errors($save([])))->toBe(['declaration' => __('accounts_errors.family_changed')]);

@@ -65,7 +65,7 @@ function srpDeclared(Person $person): int
 
 it('asks for the declaration when an edit makes a dependant an adult, on the web and the API', function (string $side): void {
     [$user, $child] = srpFamily();
-    $adult = '1960-02-01';
+    $adult = '2000-02-01';
 
     srpRefused($side, srpSave($side, $user, $child, $adult), 'declaration_required', 'declaration');
     srpRefused($side, srpSave($side, $user, $child, $adult, ['declaration' => false, 'versions' => ['dependant_permission' => 2]]), 'declaration_required', 'declaration');
@@ -82,9 +82,9 @@ it('asks for the declaration when an edit makes a dependant an adult, on the web
     ActingFor::assertAuditedActingFor($child->id, 'consent.given');
 
     // Declared is declared: another adult birth date asks nothing more.
-    $again = srpSave($side, $user, $child->refresh(), '1961-02-01');
+    $again = srpSave($side, $user, $child->refresh(), '2001-02-01');
     $side === 'web' ? $again->assertSessionHasNoErrors() : $again->assertOk();
-    expect(srpBirth($child))->toBe('1961-02-01')->and(srpDeclared($child))->toBe(1);
+    expect(srpBirth($child))->toBe('2001-02-01')->and(srpDeclared($child))->toBe(1);
 })->with(['web', 'app']);
 
 it('asks no declaration for a child, for a save without a new birth date, or for the own profile', function (): void {
@@ -103,12 +103,12 @@ it('asks no declaration for a child, for a save without a new birth date, or for
 it('asks again after the declaration was withdrawn', function (): void {
     [$user, $child] = srpFamily();
     $tick = ['declaration' => true, 'versions' => ['dependant_permission' => 2]];
-    srpSave('app', $user, $child, '1960-02-01', $tick)->assertOk();
+    srpSave('app', $user, $child, '2000-02-01', $tick)->assertOk();
     $given = (array) DB::table('consent_records')->where('person_id', $child->id)->orderByDesc('id')->first();
     DB::table('consent_records')->insert([...array_diff_key($given, ['id' => 1]), 'action' => 'withdrawn', 'recorded_at' => CarbonImmutable::now()->addMinute()]);
 
-    srpRefused('app', srpSave('app', $user, $child->refresh(), '1961-02-01'), 'declaration_required', 'declaration');
-    srpSave('app', $user, $child->refresh(), '1961-02-01', $tick)->assertOk();
+    srpRefused('app', srpSave('app', $user, $child->refresh(), '2001-02-01'), 'declaration_required', 'declaration');
+    srpSave('app', $user, $child->refresh(), '2001-02-01', $tick)->assertOk();
 });
 
 it('gives the member page the declaration text, and only to who may change the birth date', function (): void {

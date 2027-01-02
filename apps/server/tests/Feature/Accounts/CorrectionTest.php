@@ -109,7 +109,7 @@ it('keeps the birth date rules', function (string $case, ?string $birthDate, ?st
 })->with([
     'in the future' => ['dependant', '2030-01-01', null],
     'taken away' => ['dependant', null, 'birth_date_impossible'],
-    'an adult dependant nobody declared for' => ['dependant', '1960-01-01', 'correction_needs_declaration'],
+    'an adult dependant nobody declared for' => ['dependant', '2000-01-01', 'correction_needs_declaration'],
     'an account holder made a child' => ['own', '2020-01-01', null],
 ]);
 
