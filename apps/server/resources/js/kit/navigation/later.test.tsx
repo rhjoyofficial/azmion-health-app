@@ -1,5 +1,6 @@
 // A part of the frame that comes after the first look: what stands there until then, and that nobody loses a press or the focus.
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { later, useLater } from './later';
@@ -85,6 +86,27 @@ describe('a part that comes later', () => {
 
         await calls[0]!.come();
         expect(screen.getByLabelText('Name')).toHaveFocus();
+    });
+
+    it('waits while a button is held down, so that the press is not lost', async () => {
+        const { calls, fetchPart, store } = onCall();
+        const onPress = vi.fn();
+        const user = userEvent.setup();
+        render(
+            <div onClick={onPress}>
+                <Place store={store} />
+            </div>,
+        );
+        await vi.waitFor(() => expect(fetchPart).toHaveBeenCalled());
+        const waiting = screen.getByText('Waiting');
+
+        await user.pointer({ keys: '[MouseLeft>]', target: waiting });
+        await calls[0]!.come();
+        expect(waiting).toBeInTheDocument();
+
+        await user.pointer({ keys: '[/MouseLeft]', target: waiting });
+        expect(onPress).toHaveBeenCalledTimes(1);
+        expect(await screen.findByText('Ready')).toBeVisible();
     });
 
     it('asks again when it did not come', async () => {
