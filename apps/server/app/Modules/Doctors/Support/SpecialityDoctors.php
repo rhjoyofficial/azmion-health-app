@@ -29,6 +29,13 @@ final class SpecialityDoctors
         return $ids;
     }
 
+    /** Its name in an address, while it is switched on. */
+    public static function slug(string $specialityId): ?string
+    {
+        /** @var string|null */
+        return DB::table('specialities')->where('id', $specialityId)->where('is_active', true)->value('slug');
+    }
+
     /** Is this speciality switched on? */
     public static function isOffered(string $specialityId): bool
     {

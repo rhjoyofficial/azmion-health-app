@@ -34,20 +34,20 @@ beforeEach(function (): void {
     $this->clock = AccessFixtures::boot(); // seeds ConsentDocumentSeeder
 });
 
-it('seeds family_membership and dependant_permission, published, version 1, in Bangla and English', function (string $key): void {
-    $rows = DB::table('consent_documents')->where('key', $key)->orderBy('locale')->get();
+it('seeds family_membership and dependant_permission, published, in Bangla and English', function (string $key, int $version): void {
+    $rows = DB::table('consent_documents')->where('key', $key)->where('status', 'published')->orderBy('locale')->get();
 
     expect($rows->pluck('locale')->all())->toBe(['bn', 'en']);
     foreach ($rows as $row) {
         expect($row->status)->toBe('published')
-            ->and((int) $row->version)->toBe(1)
+            ->and((int) $row->version)->toBe($version)
             ->and($row->audience)->toBe('patient')
             ->and($row->purposes)->toBe('{sharing}')
             ->and($row->signup_tick)->toBeNull()
             ->and($row->title)->not->toBe('')
             ->and(str_contains((string) $row->body, ConsentPages::DRAFT_MARK))->toBeTrue();
     }
-})->with(['family_membership', 'dependant_permission']);
+})->with([['family_membership', 1], ['dependant_permission', 2]]);
 
 it('seeds again without a second row, and leaves the two sign-up documents as they were', function (): void {
     $before = DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all();
@@ -56,7 +56,7 @@ it('seeds again without a second row, and leaves the two sign-up documents as th
 
     expect(DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all())->toEqual($before)
         ->and(DB::table('consent_documents')->whereNotNull('signup_tick')->distinct()->pluck('key')->sort()->values()->all())->toBe(['signup_optional', 'signup_required'])
-        ->and(DB::table('consent_documents')->count())->toBe(22); // ten texts in two languages, and the second version of the one of a caregiver
+        ->and(DB::table('consent_documents')->count())->toBe(24); // ten texts in two languages, and the second versions of the one of a caregiver and the one of a grown-up dependant
 });
 
 /** @return TestResponse<Response> a form of the admin pages as Inertia sends it, from $from */
@@ -109,13 +109,21 @@ function ctpEdit(mixed $test, ConsentDocument $draft, array $change = []): TestR
     ], "/admin/consent-texts/{$draft->key}/{$draft->version}");
 }
 
-/** Publishes version 2 of $key from a page opened now. @return TestResponse<Response> */
-function ctpPublish(mixed $test, string $key, string $reason = 'Signed off'): TestResponse
+/** The version a new draft gets: the text of a grown-up dependant comes with two already. */
+function ctpNext(string $key): int
 {
-    return ctpSend($test, 'post', "/admin/consent-texts/{$key}/2/publish", ['reason' => $reason, 'version' => ctpVersions($test, $key)['draft']], "/admin/consent-texts/{$key}/2");
+    return $key === 'dependant_permission' ? 3 : 2;
 }
 
-/** Version 2 of $key as a pair of drafts, made through the page, with English words of its own: ready to publish. @return array{bn: ConsentDocument, en: ConsentDocument} */
+/** Publishes the next version of $key from a page opened now. @return TestResponse<Response> */
+function ctpPublish(mixed $test, string $key, string $reason = 'Signed off'): TestResponse
+{
+    $next = ctpNext($key);
+
+    return ctpSend($test, 'post', "/admin/consent-texts/{$key}/{$next}/publish", ['reason' => $reason, 'version' => ctpVersions($test, $key, $next)['draft']], "/admin/consent-texts/{$key}/{$next}");
+}
+
+/** The next version of $key as a pair of drafts, made through the page, with English words of its own: ready to publish. @return array{bn: ConsentDocument, en: ConsentDocument} */
 function ctpWritten(mixed $test, string $key, array $purposes): array
 {
     $drafts = ctpDrafts($test, $key, $purposes);
@@ -124,12 +132,12 @@ function ctpWritten(mixed $test, string $key, array $purposes): array
     return ['bn' => $drafts['bn']->refresh(), 'en' => $drafts['en']->refresh()];
 }
 
-/** Version 2 of $key as a pair of drafts, made through the page. @return array{bn: ConsentDocument, en: ConsentDocument} */
+/** The next version of $key as a pair of drafts, made through the page. @return array{bn: ConsentDocument, en: ConsentDocument} */
 function ctpDrafts(mixed $test, string $key, array $purposes): array
 {
     ctpSend($test, 'post', '/admin/consent-texts', ctpDraftBody($key, $purposes))->assertSessionHasNoErrors()->assertStatus(303);
 
-    return ['bn' => ctpDocument($key, 2, 'bn'), 'en' => ctpDocument($key, 2, 'en')];
+    return ['bn' => ctpDocument($key, ctpNext($key), 'bn'), 'en' => ctpDocument($key, ctpNext($key), 'en')];
 }
 
 function ctpDocument(string $key, int $version, string $locale): ConsentDocument

@@ -241,8 +241,9 @@ describe('data rights: cancelling a request', () => {
             sent.onSuccess({ props: { errors: {}, problem: null } });
             sent.onFinish();
         });
-        // Twice: the green line and the badge of the open request.
-        expect(screen.getAllByText('Request received')).toHaveLength(2);
+        // The green line, beside the badge of the open request.
+        expect(screen.getByText('We have received your request')).toBeVisible();
+        expect(screen.getByText('Received, not decided yet')).toBeVisible();
 
         await user.click(
             screen.getByRole('button', { name: /Cancel request/ }),
@@ -253,7 +254,8 @@ describe('data rights: cancelling a request', () => {
             }),
         );
 
-        expect(screen.getAllByText('Request received')).toHaveLength(1);
+        expect(screen.queryByText('We have received your request')).toBeNull();
+        expect(screen.getByText('Received, not decided yet')).toBeVisible();
     });
 });
 
@@ -285,6 +287,6 @@ describe('data rights: "Request received"', () => {
         });
 
         expect(seen).toHaveLength(1);
-        expect(seen[0]).toContain('Request received');
+        expect(seen[0]).toContain('We have received your request');
     });
 });

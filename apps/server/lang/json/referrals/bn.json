@@ -32,6 +32,8 @@
     "referrals.book": "সময় বেছে নিন",
     "referrals.booking": "পরামর্শটি দেখুন",
     "referrals.to_gone": "এখন বুক করা যাচ্ছে না। পরে আবার দেখুন, বা আমাদের অফিসে ফোন করুন।",
+    "referrals.field_note.referral": "{doctor} আপনাকে এই বিষয়ের ডাক্তার দেখাতে বলেছেন: {field}। দাম সাধারণ পরামর্শের মতোই।",
+    "referrals.field_note.second_opinion": "{doctor} আপনাকে এই বিষয়ের ডাক্তারের দ্বিতীয় মতামত নিতে বলেছেন: {field}। দাম সাধারণ পরামর্শের মতোই।",
     "referrals.note.referral": "{doctor} আপনাকে এই ডাক্তার দেখাতে বলেছেন। দাম সাধারণ পরামর্শের মতোই।",
     "referrals.note.second_opinion": "{doctor} আপনাকে দ্বিতীয় মতামত নিতে বলেছেন। দাম সাধারণ পরামর্শের মতোই।",
     "referrals.nameless": "আপনার ডাক্তার",

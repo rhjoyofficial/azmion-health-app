@@ -493,7 +493,9 @@ describe('my data rights: the requests', () => {
         const row = rowOf('For Nusrat Jahan');
 
         expect(within(row).getByText('Copy of the data')).toBeVisible();
-        expect(within(row).getByText('Request received')).toBeVisible();
+        expect(
+            within(row).getByText('Received, not decided yet'),
+        ).toBeVisible();
         expect(within(row).getByText(/10\/12\/2026/)).toBeVisible();
         expect(within(row).getByText(/09\/01\/2027/)).toBeVisible();
         expect(
@@ -748,7 +750,7 @@ describe('my data rights: the tab and the answer', () => {
         const user = userEvent.setup();
         renderKit(<DataRights {...alone} />);
 
-        expect(screen.queryByText('Request received')).toBeNull();
+        expect(screen.queryByText('We have received your request')).toBeNull();
 
         await user.click(
             screen.getByRole('button', { name: 'Prepare my data' }),
@@ -768,7 +770,9 @@ describe('my data rights: the tab and the answer', () => {
 
         expect(screen.queryByRole('alertdialog')).toBeNull();
         expect(
-            screen.getByText('Request received').closest('[role="status"]'),
+            screen
+                .getByText('We have received your request')
+                .closest('[role="status"]'),
         ).not.toBeNull();
     });
 });

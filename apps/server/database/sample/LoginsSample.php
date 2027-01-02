@@ -100,6 +100,9 @@ final class LoginsSample extends SamplePart
             $users[$code] = $this->login($tally, $code, $kind, $pin);
         }
         $this->grant($tally, $users['ADM'], 'ML');
+        // Whoever is on duty or leads a shift is an approved doctor first: ApproveDoctor gives that role, the other one comes on top.
+        $this->grant($tally, $users['DUT'], 'DOC');
+        $this->grant($tally, $users['SUP'], 'DOC');
         // The head of a family with other members in it: SyncPatientSideRoles gives this role to a real one.
         $this->grant($tally, $users['PAT'], 'FAD');
 

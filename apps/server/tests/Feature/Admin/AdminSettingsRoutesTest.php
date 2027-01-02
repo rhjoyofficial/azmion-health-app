@@ -374,6 +374,31 @@ it('gives the approver the history without a way to use a value again', function
     expect($props['history']['data'][0]['useAgainUrl'])->toBeNull();
 });
 
+it('leads the approver from the history back to the list, as the setting itself is closed to them', function (): void {
+    SettingsFixtures::adminLogin(['APR']);
+
+    $props = adminSettingsPage($this, '/admin/settings/quality.sample_bp/history', 'admin/settings/history');
+
+    expect($props['actions'])->toBe(['back' => url('/admin/settings')]);
+    adminSettingsPage($this, '/admin/settings', 'admin/settings/index');
+});
+
+it('links from the list only to what opens for that role', function (string $role): void {
+    SettingsFixtures::adminLogin([$role]);
+    $rows = [];
+    foreach (['brand', 'booking', 'payments', 'ai', 'quality'] as $group) {
+        foreach (adminSettingsPage($this, "/admin/settings?filter[group]={$group}", 'admin/settings/index')['settings']['data'] as $row) {
+            // One of each kind: where a row leads hangs on its class and on whether the value is shown.
+            $rows[$row['stepUpClass'].($row['canSeeValue'] ? ' with' : ' without').' value'] ??= $row['showUrl'];
+        }
+    }
+
+    expect($rows)->not->toBe([]);
+    foreach ($rows as $kind => $url) {
+        expect($this->withHeaders(SettingsFixtures::inertia())->get($url)->getStatusCode())->toBe(200, "{$role}, {$kind}: {$url}");
+    }
+})->with(['APR', 'ADM', 'FIN', 'ML']);
+
 it('refuses every write of a reader who may see the value but not edit it (FIN on a money key)', function (): void {
     $scheduled = adminSettingsSeed(ADMIN_SETTINGS_FEE, 2200, SettingScope::global(), '2027-02-01 03:00:00');
     SettingsFixtures::adminLogin(['FIN'], stepUp: true);

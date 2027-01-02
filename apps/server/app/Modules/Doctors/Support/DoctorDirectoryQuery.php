@@ -44,6 +44,7 @@ final class DoctorDirectoryQuery
         private readonly SettingsService $settings,
         private readonly PublicFees $fees,
         private readonly ListedDoctors $listed,
+        private readonly FreeSlots $slots,
     ) {}
 
     /**
@@ -95,7 +96,7 @@ final class DoctorDirectoryQuery
         [$listed, $listedValues] = $this->listed->rule();
 
         return DB::selectOne('SELECT '.self::COLUMNS.' FROM doctors d '.$this->firstFree(null)." {$fee} WHERE {$listed} AND d.id = ?::uuid",
-            [FeeRows::text($now), FeeRows::text($this->until($now)), ...$feeValues, ...$listedValues, $id]);
+            [FeeRows::text($this->slots->earliestStart($now)), FeeRows::text($this->until($now)), ...$feeValues, ...$listedValues, $id]);
     }
 
     /**
@@ -135,9 +136,9 @@ final class DoctorDirectoryQuery
         $now = $this->clock->now();
         $found = DB::select("SELECT d.id, m.mode, to_char(nf.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS next_free_at
               FROM unnest(?::uuid[]) AS d(id) CROSS JOIN (VALUES ('video', 1), ('audio', 2)) AS m(mode, sort)
-              JOIN LATERAL (SELECT s.starts_at FROM slots s WHERE s.doctor_id = d.id AND s.status = 'open' AND s.starts_at >= ?::timestamptz AND s.starts_at < ?::timestamptz
+              JOIN LATERAL (SELECT s.starts_at FROM slots s WHERE s.doctor_id = d.id AND s.status = 'open' AND s.starts_at > ?::timestamptz AND s.starts_at < ?::timestamptz
                 AND s.modes @> ARRAY[m.mode] ORDER BY s.starts_at LIMIT 1) nf ON true
-             ORDER BY d.id, m.sort", ['{'.implode(',', array_column($rows, 'id')).'}', FeeRows::text($now), FeeRows::text($this->until($now))]);
+             ORDER BY d.id, m.sort", ['{'.implode(',', array_column($rows, 'id')).'}', FeeRows::text($this->slots->earliestStart($now)), FeeRows::text($this->until($now))]);
 
         $times = [];
         foreach ($found as $row) {
@@ -152,7 +153,9 @@ final class DoctorDirectoryQuery
     {
         $now = $this->clock->now();
         $until = $this->until($now);
-        $from = $filters->availableFrom !== null && $filters->availableFrom > $now ? $filters->availableFrom : $now;
+        // A time that could not be booked any more is not the next free one; a day that is asked begins with its first minute.
+        $first = $this->slots->earliestStart($now);
+        $from = $filters->availableFrom !== null && $filters->availableFrom > $first ? $filters->availableFrom->subMicrosecond() : $first;
         if ($from >= $until) {
             return [];
         }
@@ -210,7 +213,7 @@ final class DoctorDirectoryQuery
     private function firstFree(?string $mode): string
     {
         return "LEFT JOIN LATERAL (SELECT s.starts_at FROM slots s WHERE s.doctor_id = d.id AND s.status = 'open'
-                AND s.starts_at >= ?::timestamptz AND s.starts_at < ?::timestamptz".($mode === null ? '' : ' AND s.modes @> ARRAY[?]::text[]').'
+                AND s.starts_at > ?::timestamptz AND s.starts_at < ?::timestamptz".($mode === null ? '' : ' AND s.modes @> ARRAY[?]::text[]').'
                 ORDER BY s.starts_at LIMIT 1) nf ON true';
     }
 

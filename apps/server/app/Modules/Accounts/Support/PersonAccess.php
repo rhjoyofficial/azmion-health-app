@@ -81,7 +81,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     /** So many pairs readAhead() asks for in one statement. */
     private const int AT_ONCE = 500;
 
-    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, session: bool}|null> */
+    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, only_shared: bool, session: bool}|null> */
     private array $facts = [];
 
     /** @var array<string, bool> what helps() has read, by viewer and person */
@@ -168,6 +168,23 @@ final class PersonAccess implements ActingForResolver, ShareResolver
 
         return $facts['user_id'] === $viewer->id || $facts['side'] || $facts['session']
             || ($facts['deleted_at'] !== null && (bool) DB::scalar('SELECT '.FormerFamily::sql(':person', ':viewer'), ['person' => $personId, 'viewer' => $viewer->id]));
+    }
+
+    /**
+     * The same for whoever must not be kept away from a patient in danger: is this login family, a caregiver or a helper of this person?
+     * A paper shown to them as a doctor makes nobody family. Whatever a family shares among itself does.
+     */
+    public function isFamilyOf(User $viewer, string $personId): bool
+    {
+        if (! $this->standsBy($viewer, $personId)) {
+            return false;
+        }
+        $facts = $this->facts($viewer, $personId);
+
+        return $facts === null || ! $facts['only_shared']
+            || DB::table('access_grants')->where('person_id', $personId)->where('source', 'family_share')->where('grantee_type', 'user')->where('grantee_id', $viewer->id)
+                ->whereNull('revoked_at')->where('valid_from', '<=', $this->clock->now())
+                ->where(fn ($ends) => $ends->whereNull('valid_until')->orWhere('valid_until', '>', $this->clock->now()))->exists();
     }
 
     /**
@@ -318,7 +335,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     /**
      * Every fact the thirteen scopes need, in ONE query (a second one about a removed person), memoised for the request.
      *
-     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, session: bool}|null
+     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, only_shared: bool, session: bool}|null
      */
     private function facts(User $viewer, string $personId): ?array
     {
@@ -425,10 +442,13 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return array_fill_keys(['now1', 'now2', 'now3', 'now4', 'now5'], $this->clock->now()->format('Y-m-d H:i:s.uP'));
     }
 
-    /** @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, session: bool} */
+    /** @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, only_shared: bool, session: bool} */
     private function factsOf(string $viewerId, string $personId, stdClass $row): array
     {
         $active = (bool) $row->viewer_active;
+
+        $isLinked = (bool) $row->manages || self::textArray($row->caregiver) !== [];
+        $isShared = self::textArray($row->shared) !== [];
 
         return [
             'user_id' => $row->user_id === null ? null : (string) $row->user_id,
@@ -440,7 +460,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             'caregiver' => $active ? self::textArray($row->caregiver) : [],
             'shared' => $active ? self::textArray($row->shared) : [],
             // Whatever the state of the login: standsBy() alone reads it.
-            'side' => (bool) $row->manages || self::textArray($row->caregiver) !== [] || self::textArray($row->shared) !== [],
+            'side' => $isLinked || $isShared,
+            'only_shared' => $isShared && ! $isLinked && $row->user_id !== $viewerId && ! $row->session && $row->deleted_at === null,
             // The same: an open session, whatever its hour and whoever may still use it. A yes for the patient's pages asks helps() too.
             'session' => (bool) $row->session,
         ];

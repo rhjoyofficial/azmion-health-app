@@ -20,7 +20,7 @@ final class InvitationsController
 {
     public function store(InviteAdultRequest $request, InviteFamilyAdult $invite): JsonResponse
     {
-        $issued = $invite->handle(AccountPages::user($request), strtolower((string) $request->route('group')), $request->phone(), $request->relationship());
+        $issued = $invite->handle(AccountPages::user($request), strtolower((string) $request->route('group')), $request->phone(), $request->relationship(), $request->boolean('agreed'), $request->dependants());
 
         return response()->json([
             'id' => $issued->invitation->id,

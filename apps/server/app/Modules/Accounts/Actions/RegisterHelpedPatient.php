@@ -70,7 +70,7 @@ final readonly class RegisterHelpedPatient
      *
      * @param  array<string, string|null>  $fields  column of `persons` => value
      * @param  array{ticks: array<string, bool>, versions: array<string, int>, shown: string}  $consent
-     * @param  array{relationship: Relationship, declared: bool, version: int|null}|null  $family  what the holder said about the person; null: not asked yet
+     * @param  array{relationship: Relationship, declared: bool, version: int|null, seenBy: list<string>}|null  $family  what the holder said about the person; null: not asked yet
      * @return string|null the person; null: the number has an account, and its holder must say who the person is to them
      *
      * @throws AuthProblem|AccountsProblem help_new_code: the number got an account since the code was sent, or lost it
@@ -93,7 +93,7 @@ final readonly class RegisterHelpedPatient
         $group = $this->families->heldGroup($holder)
             ?? $this->createGroup->handle($holder, FamilyNames::madeUp($this->helped->choices($worker, $code->phoneHash)[0]->name, $consent['shown']));
 
-        return $this->dependant->handle($holder, $group->id, $fields, $family['relationship'], $consent['ticks'], $versions, $family['declared'], $consent['shown'], $code->id)['person']->id;
+        return $this->dependant->handle($holder, $group->id, $fields, $family['relationship'], $consent['ticks'], $versions, $family['declared'], $consent['shown'], $code->id, $family['seenBy'])['person']->id;
     }
 
     /**

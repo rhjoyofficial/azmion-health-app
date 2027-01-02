@@ -29,6 +29,7 @@ import type {
     PersonErrors,
     PersonFieldKey,
 } from '@/kit/accounts/person-fields';
+import { SeenBy, besideNames } from '@/kit/accounts/seen-by';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FormField } from '@/kit/forms/form-field';
@@ -69,9 +70,10 @@ export default function AddDependant(props: AddDependantPageProps) {
     const [draft, setDraft] = useState(() => emptyPersonDraft(props.languages));
     const [relationship, setRelationship] = useState('');
     // Ticks belong to the version of the text shown (useConsentTicks says why).
+    const declaration = besideNames(props.declaration, props.seenBy);
     const { ticks, setTick } = useConsentTicks([
         ...props.documents,
-        props.declaration,
+        declaration,
     ]);
     const declared = ticks[props.declaration.key] === true;
     const [clientErrors, setClientErrors] = useState<PersonErrors>({});
@@ -80,6 +82,8 @@ export default function AddDependant(props: AddDependantPageProps) {
     const needsDeclaration =
         draft.birth.value !== null &&
         !youngerThan(draft.birth.value, props.ownAccountAge);
+    const dependant =
+        draft.name.trim() || t('accounts.declaration.this_person');
     const required = props.documents.filter((document) => document.required);
     const errorKeys = [
         ...fields,
@@ -161,6 +165,9 @@ export default function AddDependant(props: AddDependantPageProps) {
                                 : consent.versions,
                             shownLocale: consent.shownLocale,
                             declaration: needsDeclaration && declared,
+                            ...(needsDeclaration
+                                ? { seen_by: props.seenBy.map((one) => one.id) }
+                                : {}),
                         },
                     });
                 }}
@@ -232,14 +239,12 @@ export default function AddDependant(props: AddDependantPageProps) {
                         <ConsentTextBlock
                             text={props.declaration}
                             label={t('accounts.declaration.label', {
-                                name:
-                                    draft.name.trim() ||
-                                    t('accounts.declaration.this_person'),
+                                name: dependant,
                                 brand: brand.name,
                             })}
                             checked={declared}
                             onCheckedChange={(checked) =>
-                                setTick(props.declaration, checked)
+                                setTick(declaration, checked)
                             }
                             error={errors.declaration ?? errors.versions}
                         >
@@ -248,6 +253,7 @@ export default function AddDependant(props: AddDependantPageProps) {
                                     years: props.ownAccountAge,
                                 })}
                             </p>
+                            <SeenBy name={dependant} people={props.seenBy} />
                         </ConsentTextBlock>
                     ) : null}
                 </AccountCard>

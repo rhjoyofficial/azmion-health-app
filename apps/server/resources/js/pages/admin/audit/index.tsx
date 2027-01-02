@@ -65,8 +65,11 @@ function Log({ rows, asked, isOver, ...rest }: AuditPage) {
         kind: asked?.kind ?? '',
         id: asked?.id ?? '',
     });
+    /** Something of a row stands in the form, and the list below is still the old one. Each search is written down, so none starts by itself. */
+    const [isFilled, setFilled] = useState(false);
     const narrow: Narrow = (change) => {
         setForm((now) => ({ ...now, ...change }));
+        setFilled(true);
         go.current?.focus();
     };
 
@@ -76,7 +79,14 @@ function Log({ rows, asked, isOver, ...rest }: AuditPage) {
             description={t('admin_audit.description')}
             activeKey="audit-log"
         >
-            <SearchForm {...rest} form={form} setForm={setForm} go={go} />
+            <SearchForm
+                {...rest}
+                form={form}
+                setForm={setForm}
+                go={go}
+                isFilled={isFilled}
+                onSent={() => setFilled(false)}
+            />
             {isOver ? (
                 <Alert
                     tone="warning"
@@ -108,6 +118,8 @@ function SearchForm({
     form,
     setForm,
     go,
+    isFilled,
+    onSent,
     needsReason,
     mostDays,
     kinds,
@@ -117,6 +129,8 @@ function SearchForm({
     form: Asked;
     setForm: (form: Asked) => void;
     go: RefObject<HTMLButtonElement | null>;
+    isFilled: boolean;
+    onSent: () => void;
 }) {
     const { t } = useI18n();
     const format = useFormat();
@@ -169,6 +183,7 @@ function SearchForm({
                 },
             },
             {
+                onSuccess: onSent,
                 onError: (failed) => setErrors(errorWords(failed)),
                 onFinish: () => {
                     isAsking.current = false;
@@ -344,6 +359,9 @@ function SearchForm({
                         )}
                     </FormField>
                 ) : null}
+                <p role="status" className="text-body text-text-primary">
+                    {isFilled ? t('admin_audit.form.filled') : null}
+                </p>
                 <Button
                     ref={go}
                     type="submit"

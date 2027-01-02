@@ -18,10 +18,12 @@ import {
     WaitingInvitation,
 } from '@/kit/accounts/invitation-parts';
 import { LimitLine } from '@/kit/accounts/limit-line';
+import { namesOf } from '@/kit/accounts/seen-by';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { FieldErrors } from '@/kit/auth/code-step';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { Checkbox } from '@/kit/forms/checkbox';
 import { FormField } from '@/kit/forms/form-field';
 import type { FieldResult } from '@/kit/forms/parsed-field';
 import { PhoneInput } from '@/kit/forms/phone-input';
@@ -55,6 +57,11 @@ export default function InviteAdult(props: InviteAdultPageProps) {
     const { busy, send } = useBusy(run);
     const [phone, setPhone] = useState<FieldResult<string>>(emptyPhone);
     const [relationship, setRelationship] = useState('');
+    // The names the tick was put on: other names take it off again.
+    const grown = props.grownDependants;
+    const shown = grown.map((one) => one.id).join();
+    const [agreedTo, setAgreedTo] = useState<string | null>(null);
+    const agreed = agreedTo === shown;
     // What this page found missing on the last try, before anything is asked or sent.
     const [checks, setChecks] = useState<FieldErrors>({});
     // A new key empties the number box after the invitation went out.
@@ -78,6 +85,10 @@ export default function InviteAdult(props: InviteAdultPageProps) {
             found.relationship = t('forms.required');
         }
 
+        if (grown.length > 0 && !agreed) {
+            found.agreed = t('accounts.invite.agreed_needed');
+        }
+
         setChecks(found);
 
         if (Object.keys(found).length === 0) {
@@ -98,6 +109,12 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                     phone: phone.value,
                     confirmed: true,
                     relationship,
+                    ...(grown.length === 0
+                        ? {}
+                        : {
+                              agreed,
+                              dependants: grown.map((one) => one.id),
+                          }),
                 },
             },
             {
@@ -105,6 +122,7 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                     setConfirming(false);
                     setPhone(emptyPhone);
                     setRelationship('');
+                    setAgreedTo(null);
                     setFormKey((key) => key + 1);
                 },
                 onError: () => setConfirming(false),
@@ -184,6 +202,31 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                     <p className="text-body text-text-primary">
                         {t('accounts.invite.what_they_can')}
                     </p>
+                    {grown.length === 0 ? null : (
+                        <>
+                            <p className="text-body wrap-anywhere text-text-primary">
+                                {t('accounts.invite.grown', {
+                                    names: namesOf(grown),
+                                })}
+                            </p>
+                            <Checkbox
+                                id="agreed"
+                                label={t('accounts.invite.agreed', {
+                                    names: namesOf(grown),
+                                })}
+                                required
+                                checked={agreed}
+                                onCheckedChange={(state) => {
+                                    setAgreedTo(state === true ? shown : null);
+                                    setChecks((all) => ({
+                                        ...all,
+                                        agreed: undefined,
+                                    }));
+                                }}
+                                error={checks.agreed ?? errors.agreed}
+                            />
+                        </>
+                    )}
                     <Button
                         type="submit"
                         className={`${wrapButton} self-start`}

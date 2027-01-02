@@ -19,3 +19,29 @@ it('a consult is called by one word in Bangla', () => {
 
     expect(other).toEqual([]);
 });
+
+it('the words write Latin digits: the setting of the reader alone makes others of a number', () => {
+    // The button that shows what the other digits look like, and the receipts: a Bangla paper has Bangla digits throughout.
+    const isSample = (key: string) =>
+        key === 'accounts.preferences.digits_bangla' ||
+        key.startsWith('papers.');
+    const other = readdirSync(langRoot).flatMap((name) =>
+        ['bn', 'en'].flatMap((locale) =>
+            Object.entries(
+                JSON.parse(
+                    readFileSync(
+                        resolve(langRoot, name, `${locale}.json`),
+                        'utf8',
+                    ),
+                ) as Record<string, string>,
+            )
+                .filter(
+                    ([key, text]) =>
+                        /[\u09E6-\u09EF]/.test(text) && !isSample(key),
+                )
+                .map(([key]) => key),
+        ),
+    );
+
+    expect(other).toEqual([]);
+});

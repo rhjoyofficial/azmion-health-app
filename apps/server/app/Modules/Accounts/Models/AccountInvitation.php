@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
@@ -41,7 +43,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $created_at
  */
 #[UseFactory(AccountInvitationFactory::class)]
-final class AccountInvitation extends Model
+final class AccountInvitation extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<AccountInvitationFactory> */
     use HasFactory, ModuleRecord;
@@ -49,6 +51,12 @@ final class AccountInvitation extends Model
     protected $table = 'account_invitations';
 
     protected $guarded = [];
+
+    /** @return array<string, AuditField> agreed_for: the grown-up dependants for whom the sender said that they agreed (FamilySight) */
+    public function auditFields(): array
+    {
+        return ['agreed_for' => AuditField::Clear];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

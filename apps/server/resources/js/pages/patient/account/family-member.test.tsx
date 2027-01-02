@@ -28,6 +28,7 @@ const areas = {
 
 /** A family manager opens a dependant: every key is there and every field can be edited. */
 const managed: FamilyMemberPageProps = {
+    seenBy: [],
     person: {
         personId: 'p2',
         name: 'Nusrat Jahan',
@@ -93,6 +94,7 @@ const managed: FamilyMemberPageProps = {
 
 /** A caregiver with `act_for` and `prescriptions` opens the person they care for. */
 const caredFor: FamilyMemberPageProps = {
+    seenBy: [],
     person: {
         personId: 'p3',
         name: 'Farid Ahmed',
@@ -139,6 +141,7 @@ const caredFor: FamilyMemberPageProps = {
 
 /** Another adult of the group who shares only the display identity. */
 const reader: FamilyMemberPageProps = {
+    seenBy: [],
     person: { personId: 'p4', name: 'Karim Uddin', age: 48, sex: 'male' },
     membership: {
         groupId: 'g1',
@@ -363,9 +366,17 @@ describe('family member page', () => {
         signedIn({ errors: { declaration: 'Confirm that they agreed.' } });
 
         const user = userEvent.setup();
-        renderKit(<FamilyMember {...managed} />);
+        renderKit(
+            <FamilyMember
+                {...managed}
+                seenBy={[{ id: 'm2', name: 'Selina Begum' }]}
+            />,
+        );
 
         const form = details();
+        expect(form).toHaveTextContent(
+            'These people will also see and manage the health record of Nusrat Jahan: Selina Begum.',
+        );
         const tick = within(form).getByRole('checkbox', {
             name: /Nusrat Jahan has agreed that I manage their health care on Dorodi/,
         });
@@ -386,6 +397,7 @@ describe('family member page', () => {
             blood_group: 'A+',
             version: 'v-3',
             declaration: true,
+            seen_by: ['m2'],
             versions: { dependant_permission: 3 },
             shownLocale: 'en',
         });

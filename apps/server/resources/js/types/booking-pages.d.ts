@@ -625,6 +625,8 @@ export type BookingDoctorsPage = {
     specialities: SpecialityChoice[];
     /** Why: "booking opens soon". Who: side. Basis: D23. */
     bookingOpen: boolean;
+    /** Why: "Dr. Haque asked you to see a doctor of this field", with the field chosen: an agreed referral to any doctor of it, named by its id in the address; null otherwise. Who: the person and a manager of the family. Basis: D43. */
+    referral: FieldReferral | null;
     /** Why: back to the questions when no clear check counts any more; null while one counts or no list is published. Who: side. Basis: D8. */
     checkUrl: string | null;
     /** Why: 999 and the hospitals, one tap away. Who: side. Basis: BR-10. */
@@ -1521,6 +1523,9 @@ export type ApiVoiceNote = {
 // ---------------------------------------------------------------- 12c: a doctor sends the patient to another doctor
 
 export type ReferralKind = 'referral' | 'second_opinion';
+
+/** A referral to any doctor of a field, on the list of the doctors. */
+export type FieldReferral = ReferralNote & { speciality: string };
 
 /** Where it stands now. `booked` also while the booking waits for its payment. */
 export type ReferralState =

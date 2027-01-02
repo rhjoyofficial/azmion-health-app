@@ -26,6 +26,8 @@ export type Price = PriceAnswer & {
     /** No answer came. The sums on the page are those of before. */
     lost: boolean;
     ask: (wish: PriceWish) => void;
+    /** Another code is typed: what was said about the one before is over. */
+    forgetCodeError: () => void;
 };
 
 export function usePrice(page: PriceAnswer): Price {
@@ -125,5 +127,6 @@ export function usePrice(page: PriceAnswer): Price {
         codeError,
         lost,
         ask: (wanted) => void send(wanted, true),
+        forgetCodeError: () => setCodeError(null),
     };
 }

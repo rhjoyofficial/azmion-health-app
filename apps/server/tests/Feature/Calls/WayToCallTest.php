@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
@@ -33,6 +34,18 @@ beforeEach(function (): void {
 it('leads the patient and the doctor from the booking to its call', function (): void {
     expect(($this->patientSees)())->toBe("/app/people/{$this->scene->person->id}/consults/{$this->scene->consultId}/call")
         ->and(($this->doctorSees)())->toBe("/console/consults/{$this->scene->consultId}/work");
+});
+
+it('shows no way in to a doctor whose roles open no call, and the page of the call agrees', function (): void {
+    // A supervisor is a doctor with one role more. Without the role of a doctor they lead a shift and hold no consult (spec/03).
+    $roles = DB::table('roles')->pluck('id', 'code');
+    $held = DB::table('user_roles')->where('user_id', $this->scene->doctorLogin->id);
+    (clone $held)->where('role_id', '!=', $roles['DOC'])->delete();
+    (clone $held)->update(['role_id' => $roles['SUP']]);
+    app(PermissionSet::class)->flush();
+
+    expect(($this->doctorSees)())->toBeNull();
+    $this->get("/console/consults/{$this->scene->consultId}/work")->assertForbidden();
 });
 
 it('shows a caregiver the way in only with the right to join calls, and says otherwise who can', function (): void {
@@ -64,7 +77,7 @@ it('gives no address for a time that is held and not paid', function (): void {
     [$patient, $person] = BookingFixtures::signedUp();
     $held = BookingFixtures::held($patient, $person->id, BookingFixtures::slot($this->scene->doctor->id, '2027-01-15 15:00'));
 
-    expect(app(CallDoor::class)->forPatient($patient, $held->id, $person->id))->toBeNull()->and(app(CallDoor::class)->forDoctor($held->id))->toBeNull();
+    expect(app(CallDoor::class)->forPatient($patient, $held->id, $person->id))->toBeNull()->and(app(CallDoor::class)->forDoctor($this->scene->doctorLogin, $held->id))->toBeNull();
 });
 
 it('shows no way in while calls are switched off', function (): void {

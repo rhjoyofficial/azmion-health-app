@@ -124,6 +124,34 @@ it('takes any doctor of the field, but never the one who asked', function (): vo
     expect(R::state($referral)[3])->not->toBeNull();
 });
 
+it('leads to the doctors of the field it is for, and says who sent the patient', function (): void {
+    DB::table('doctor_specialities')->where('doctor_id', $this->from)->update(['speciality_id' => $other = CalendarFixtures::speciality()]);
+    $field = DB::table('specialities')->where('id', CalendarFixtures::primary($this->to->id))->first(['id', 'slug']);
+    $this->referral->delete();
+    $referral = R::waits($this->consult, null, ['to_speciality_id' => $field->id]);
+    PeopleFixtures::web($this->user);
+    $list = "{$this->people}/book/doctors";
+
+    // Before the yes the address says nothing and changes nothing.
+    $before = PeopleFixtures::page("{$list}?referral={$referral->id}")[1];
+    expect($before['referral'])->toBeNull()->and($before['doctors']['data'])->toHaveCount(2);
+
+    R::yes($this->user, $this->person->id, $referral);
+    PeopleFixtures::web($this->user);
+    $way = PeopleFixtures::page("{$this->people}/referrals/{$referral->id}")[1]['bookUrl'];
+    expect($way)->toBe("{$list}?referral={$referral->id}");
+    $page = PeopleFixtures::page($way)[1];
+    expect(BookingPagesContract::mismatchesFor('patient/booking/doctors', $page))->toBe([])
+        ->and($page['referral'])->toBe(['kind' => 'referral', 'from' => 'Dr. Calendar', 'speciality' => $field->slug])
+        ->and(array_map(fn (array $row): string => $row['doctor']['id'], $page['doctors']['data']))->toBe([$this->to->id])
+        // The address of the next page names no field: the page sends it in its header.
+        ->and((string) json_encode($page['doctors']['links']))->not->toContain($field->slug);
+    // An id of somebody else, or none at all, is the plain list.
+    foreach (['0194b3a0-0000-7000-8000-0000000000aa', 'x', ''] as $unknown) {
+        expect(PeopleFixtures::page("{$list}?referral={$unknown}")[1]['referral'])->toBeNull();
+    }
+});
+
 it('can be booked again when the booking ended without a consult, and not be refused while one stands', function (): void {
     R::yes($this->user, $this->person->id, $this->referral);
     w12c_books($this->slot)->assertSessionHasNoErrors();

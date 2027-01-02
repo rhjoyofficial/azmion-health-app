@@ -28,6 +28,7 @@ use App\Modules\Foundation\Http\Requests\CodeRequest;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /**
@@ -50,6 +51,8 @@ final readonly class HelpController
             ->orderByDesc('created_at')->orderByDesc('id')->limit(50)->get();
         $names = $helped->names(array_values($open->map(fn (AssistSession $one): string => $one->person_id)->all()));
 
+        $holder = $step === HelpSteps::FAMILY && $state !== [] && $state['consent'] !== null ? self::choices($helped, $worker, $state['phone'])[0] ?? null : null;
+
         return AuthPages::render('admin/hw/index', [
             'step' => $step,
             'lookup' => $state === [] ? null : ['match' => $state['match'], 'initials' => $state['initials']],
@@ -67,7 +70,9 @@ final readonly class HelpController
             'register' => $step === HelpSteps::AGREE && $state !== [] ? self::typed($state['person']) + ['documents' => $texts->ofSignUp($state['locale'])] : null,
             'family' => $step === HelpSteps::FAMILY && $state !== [] && $state['consent'] !== null ? self::typed($state['person']) + [
                 // The code was right, so the name of the holder may be shown.
-                'holder' => self::choices($helped, $worker, $state['phone'])[0]->name ?? '',
+                'holder' => $holder->name ?? '',
+                'relationships' => $holder === null ? [] : $texts->relationships($holder->id, (string) ($state['person']['birth_date'] ?? '')),
+                'seenBy' => $holder === null ? [] : $texts->seenBy($holder->id),
                 'declaration' => $texts->declaration((string) ($state['person']['birth_date'] ?? ''), $state['consent']['shown']),
             ] : null,
             'problem' => AuthPages::problem($request),
@@ -140,6 +145,8 @@ final readonly class HelpController
     public function end(Request $request, string $session, EndAssistSession $end): RedirectResponse
     {
         $end->byWorker(AccountPages::user($request), strtolower($session));
+        // The phone goes to the next patient: the back key must show nothing of this one.
+        Inertia::clearHistory();
 
         return self::back();
     }

@@ -67,9 +67,6 @@ export default function OwnQuality({ reviews }: OwnQualityPage) {
             activeKey="quality"
         >
             <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
-                <h1 className="text-h1 text-text-primary">
-                    {t('recording.quality.title')}
-                </h1>
                 <DataTable
                     prop="reviews"
                     data={reviews}

@@ -9,8 +9,10 @@ use App\Modules\Booking\Support\HelpSessions;
 use App\Modules\Booking\Support\OpenHelp;
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Stands before every address inside a session of a health worker (plan-WP-24 decision 23): the session is open and the worker's own, proved
@@ -25,7 +27,14 @@ final readonly class InOpenSession
     /** @param  Closure(Request): Response  $next */
     public function handle(Request $request, Closure $next): Response
     {
-        $request->attributes->set(self::KEEPS, $this->sessions->open(AccountPages::user($request), (string) $request->route('session')));
+        try {
+            $request->attributes->set(self::KEEPS, $this->sessions->open(AccountPages::user($request), (string) $request->route('session')));
+        } catch (NotFoundHttpException $over) {
+            // It may have ended somewhere else, and this browser still holds its pages: the next page throws them away.
+            Inertia::clearHistory();
+
+            throw $over;
+        }
 
         return $next($request);
     }

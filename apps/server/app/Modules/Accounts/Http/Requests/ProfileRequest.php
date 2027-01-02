@@ -31,6 +31,7 @@ class ProfileRequest extends FormRequest
             'version' => ['sometimes', 'nullable', 'string', 'max:64'],
             'declaration' => ['sometimes', 'nullable', 'boolean'],
             'versions' => ['sometimes', 'nullable', 'array'],
+            ...self::shownPeople('seen_by'),
             ShownLocale::FIELD => ShownLocale::withVersions(),
         ];
     }
@@ -39,6 +40,18 @@ class ProfileRequest extends FormRequest
     public function versions(): array
     {
         return $this->array('versions');
+    }
+
+    /** @return array<string, list<string>> the rows of a family whose names stood on the page (Support\FamilySight) */
+    public static function shownPeople(string $field): array
+    {
+        return [$field => ['sometimes', 'nullable', 'array', 'list', 'max:50'], "{$field}.*" => ['uuid']];
+    }
+
+    /** @return list<string> */
+    public function seenBy(): array
+    {
+        return array_values($this->array('seen_by'));
     }
 
     /** The `dependant_permission` declaration of decision 13; whether it is needed is the Action's question. */

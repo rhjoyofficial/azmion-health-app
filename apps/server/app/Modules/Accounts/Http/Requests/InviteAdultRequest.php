@@ -20,7 +20,11 @@ final class InviteAdultRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return self::phoneRules() + ['relationship' => ['required', 'string', Rule::enum(Relationship::class)]];
+        return self::phoneRules() + [
+            'relationship' => ['required', 'string', Rule::enum(Relationship::class)],
+            'agreed' => ['sometimes', 'nullable', 'boolean'],
+            ...ProfileRequest::shownPeople('dependants'),
+        ];
     }
 
     /** @return array<string, list<mixed>> the number and its confirmation, as every invitation form asks them */
@@ -34,6 +38,12 @@ final class InviteAdultRequest extends FormRequest
             }],
             'confirmed' => ['required', 'accepted'],
         ];
+    }
+
+    /** @return list<string> the grown-up dependants whose names the form showed */
+    public function dependants(): array
+    {
+        return array_values($this->array('dependants'));
     }
 
     /** E.164. */

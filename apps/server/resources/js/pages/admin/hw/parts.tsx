@@ -1,5 +1,6 @@
 // Parts of AD-64 and AD-66 (plan-WP-24 decision 27): a health worker registers the patient beside them. The worker types, the patient looks at
 // it, ticks and reads the code out. The page never says whether the number has an account before that code was right.
+import { SeenBy, besideNames } from '@/kit/accounts/seen-by';
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import {
@@ -26,7 +27,6 @@ import { Select } from '@/kit/forms/select';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
-import type { Relationship } from '@/types/accounts-pages';
 import type { HelpPageProps, TypedPerson } from '@/types/assist-pages';
 
 export const CODE_LENGTH = 6;
@@ -84,18 +84,6 @@ export function fieldsShown(step: HelpPageProps['step'], typesIn: boolean) {
               family: ['relationship', 'declaration'],
           }[step];
 }
-
-const relationships: Relationship[] = [
-    'son',
-    'daughter',
-    'father',
-    'mother',
-    'grandparent',
-    'grandchild',
-    'spouse',
-    'sibling',
-    'other',
-];
 
 /** Who the patient is, typed by the worker. */
 export function PersonForm({
@@ -302,7 +290,9 @@ export function JoinFamily({
     sending: Sending;
 }) {
     const { t } = useI18n();
-    const { person, holder, declaration } = family;
+    const { person, holder, seenBy } = family;
+    const declaration =
+        family.declaration && besideNames(family.declaration, seenBy);
     const [relationship, setRelationship] = useState('');
     const { ticks, setTick } = useConsentTicks(
         declaration === null ? [] : [declaration],
@@ -339,6 +329,7 @@ export function JoinFamily({
                         : {
                               relationship,
                               declaration: true,
+                              seen_by: seenBy.map((one) => one.id),
                               versions: {
                                   [declaration.key]: declaration.version,
                               },
@@ -361,7 +352,7 @@ export function JoinFamily({
                         onChange={(event) =>
                             setRelationship(event.target.value)
                         }
-                        options={relationships.map((value) => ({
+                        options={family.relationships.map((value) => ({
                             value,
                             label: t(`accounts.relationship.${value}`),
                         }))}
@@ -375,7 +366,9 @@ export function JoinFamily({
                     checked={ticks[declaration.key] === true}
                     onCheckedChange={(checked) => setTick(declaration, checked)}
                     error={errors.declaration}
-                />
+                >
+                    <SeenBy name={person.name} people={seenBy} />
+                </ConsentTextBlock>
             )}
             <Button type="submit" className={wrap} loading={busy === url}>
                 {t('assist.family_submit')}

@@ -77,7 +77,7 @@ describe('the versions of a consent text', () => {
         expect(
             screen.getByRole('heading', {
                 level: 1,
-                name: 'signup_required, version 3',
+                name: 'Terms and privacy, version 3',
             }),
         ).toBeInTheDocument();
     });

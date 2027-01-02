@@ -26,9 +26,6 @@ export function RecordingPage({ page }: { page: Page }) {
     return (
         <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
             <header className="flex min-w-0 flex-col gap-2">
-                <h1 className="text-h1 text-text-primary">
-                    {t('recording.title')}
-                </h1>
                 {page.startedAt === null ? null : (
                     <p className="text-body text-text-secondary">
                         <DateText value={page.startedAt} mode="datetime" />

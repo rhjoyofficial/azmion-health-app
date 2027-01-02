@@ -103,6 +103,8 @@ final readonly class PatientPage
             },
             'endedOn' => $endedAt === null ? null : DhakaTime::date($endedAt),
             'cancelReason' => $version->status === 'cancelled' ? $version->cancel_reason : null,
+            // Written by the doctor for the patient to read, as the reason of a stop is; only the first version has none.
+            'changeReason' => $version->amend_reason,
             'newestUrl' => $shown->isNewest() ? null : self::url($id),
             'today' => $shown->today,
             'firstDay' => $shown->firstDay,

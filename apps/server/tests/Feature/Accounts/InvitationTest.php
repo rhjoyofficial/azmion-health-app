@@ -104,6 +104,28 @@ function invNotices(User $user, string $key): Collection
     return DB::table('notifications')->where('user_id', $user->id)->where('template_key', $key)->get();
 }
 
+it('invites an adult only when the grown-up dependants whose records they will see have agreed', function (): void {
+    [$user, $holder] = PeopleFixtures::patient('Karim Ali');
+    $group = PeopleFixtures::group($holder);
+    PeopleFixtures::dependant($group, 'Tuni');
+    $father = PeopleFixtures::dependant($group, 'Abdul Karim', '1950-02-01', 'father');
+    $row = (string) DB::table('family_members')->where('person_id', $father->id)->value('id');
+    PeopleFixtures::web($user, stepUp: true);
+
+    [$component, $props] = PeopleFixtures::page('/app/family/invite');
+    expect(AccountsPagesContract::mismatches($component, $props))->toBe([])->and($props['grownDependants'])->toBe([['id' => $row, 'name' => 'Abdul Karim']]);
+
+    $send = fn (array $change) => PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", invForm('01711000321', $change), '/app/family/invite');
+    expect(PeopleFixtures::errors($send([])))->toBe(['agreed' => __('accounts_errors.dependants_agreed_required')])
+        ->and(PeopleFixtures::errors($send(['agreed' => false, 'dependants' => [$row]])))->toBe(['agreed' => __('accounts_errors.dependants_agreed_required')])
+        ->and(PeopleFixtures::errors($send(['agreed' => true, 'dependants' => []])))->toBe(['agreed' => __('accounts_errors.family_changed')])
+        ->and(AccountInvitation::query()->count())->toBe(0);
+
+    $send(['agreed' => true, 'dependants' => [$row]])->assertSessionHasNoErrors();
+    $line = json_decode((string) DB::table('audit_logs')->where('subject_id', AccountInvitation::query()->sole()->id)->where('action', 'invitation.created')->value('after'), true);
+    expect($line['agreed_for'])->toBe([$father->id]);
+});
+
 it('opens the invite form with exactly the props of the contract, with and without a group', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     PeopleFixtures::web($user);

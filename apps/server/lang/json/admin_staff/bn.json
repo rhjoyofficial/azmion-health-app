@@ -11,6 +11,7 @@
     "admin_staff.column.member": "স্টাফ সদস্য",
     "admin_staff.column.phone": "ফোন",
     "admin_staff.column.roles": "দায়িত্ব",
+    "admin_staff.role.partner_user": "পার্টনার ব্যবহারকারী",
     "admin_staff.column.two_step": "দুই ধাপ",
     "admin_staff.column.status": "অবস্থা",
     "admin_staff.column.actions": "কাজ",

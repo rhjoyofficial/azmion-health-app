@@ -45,9 +45,10 @@ final class BookingWay
         return "/app/people/{$personId}/instant";
     }
 
-    public static function doctors(string $personId): string
+    /** @param  string|null  $referralId  an agreed referral to any doctor of a field: the list opens with that field. An id says nothing of their health. */
+    public static function doctors(string $personId, ?string $referralId = null): string
     {
-        return "/app/people/{$personId}/book/doctors";
+        return "/app/people/{$personId}/book/doctors".($referralId === null ? '' : "?referral={$referralId}");
     }
 
     public static function times(string $personId, string $doctorId): string

@@ -148,7 +148,7 @@ it('says it in the language of the reader, with the time in Dhaka and the phone 
     expect(wp12a_gave_no()->words())->toBe($words);
 })->with([
     'en' => ['en', 'In the last 24 hours, times were held again and again and not paid for. You can book again from 16/01/2027 12:09 pm. If you need help, call our office: 09612 345678.'],
-    'bn' => ['bn', 'গত ২৪ ঘণ্টায় অনেকবার সময় ধরে রাখা হয়েছে, কিন্তু টাকা দেওয়া হয়নি। 16/01/2027 12:09 pm থেকে আবার বুক করতে পারবেন। সাহায্য লাগলে আমাদের অফিসে ফোন করুন: 09612 345678।'],
+    'bn' => ['bn', 'গত 24 ঘণ্টায় অনেকবার সময় ধরে রাখা হয়েছে, কিন্তু টাকা দেওয়া হয়নি। 16/01/2027 12:09 pm থেকে আবার বুক করতে পারবেন। সাহায্য লাগলে আমাদের অফিসে ফোন করুন: 09612 345678।'],
 ]);
 
 it('never says a minute that is still too early', function (): void {

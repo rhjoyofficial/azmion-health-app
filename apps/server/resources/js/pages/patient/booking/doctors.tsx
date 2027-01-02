@@ -52,6 +52,7 @@ export default function BookingDoctors({
     doctors,
     specialities,
     bookingOpen,
+    referral,
     checkUrl,
     emergencyUrl,
 }: BookingDoctorsPage) {
@@ -63,7 +64,7 @@ export default function BookingDoctors({
         {
             word: '',
             search: '',
-            speciality: null,
+            speciality: referral?.speciality ?? null,
             rows: doctors.data,
             next: doctors.links.next,
         },
@@ -167,6 +168,18 @@ export default function BookingDoctors({
                             </Button>
                         </div>
                     </Alert>
+                )}
+                {referral === null ? null : (
+                    <Alert
+                        tone="info"
+                        title={t(`referrals.field_note.${referral.kind}`, {
+                            doctor: referral.from ?? t('referrals.nameless'),
+                            field:
+                                specialities.find(
+                                    (one) => one.slug === referral.speciality,
+                                )?.name ?? '',
+                        })}
+                    />
                 )}
                 <form
                     role="search"

@@ -159,6 +159,11 @@ describe('a code', () => {
         expect(field()).toHaveValue('GUESS');
         expect(pay('550৳')).toBeEnabled();
         await expectNoAxeViolations();
+
+        // The sentence is about the code that was sent: it goes with it.
+        await user.clear(field());
+        expect(screen.queryByText(/This code does not work\./)).toBeNull();
+        expect(field()).not.toHaveAttribute('aria-invalid', 'true');
     });
 
     it('that was typed and not used yet: the first press on "Pay" shows the new sum and pays nothing', async () => {
@@ -201,7 +206,7 @@ describe('tokens', () => {
         renderKit(<Pay {...page} />);
         expect(
             screen.getByText(
-                'You can use 13,300 tokens now. 300 of them are good until 28/02/2027.',
+                'Tokens you can use now: 13,300. 300 of them are good until 28/02/2027.',
             ),
         ).toBeInTheDocument();
     });
@@ -221,7 +226,7 @@ describe('tokens', () => {
         );
         expect(
             screen.getByText(
-                'You can use 100 tokens now. They are good until 28/02/2027.',
+                'Tokens you can use now: 100. They are good until 28/02/2027.',
             ),
         ).toBeInTheDocument();
         expect(screen.queryByRole('switch')).toBeNull();

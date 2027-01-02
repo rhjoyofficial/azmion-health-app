@@ -203,6 +203,7 @@ const profile: ProfilePageProps = {
 };
 
 const member: FamilyMemberPageProps = {
+    seenBy: [{ id: 'm9', name: 'মোহাম্মদ আব্দুর রহমান চৌধুরী' }],
     person: {
         ...child,
         age: 16,
@@ -352,12 +353,14 @@ const addDependant: AddDependantPageProps = {
     languages: ['bn', 'en'],
     documents,
     declaration: text('dependant_permission'),
+    seenBy: [{ id: 'm9', name: 'মোহাম্মদ আব্দুর রহমান চৌধুরী' }],
     actions: { submit: '/app/family/g1/dependants', back: '/app/family' },
 };
 
 const inviteAdult: InviteAdultPageProps = {
     group: { groupId: 'g1', name: 'মোছাম্মৎ রহিমা খাতুন চৌধুরীর পরিবার' },
     pending: family.groups[0]?.pendingInvitations ?? [],
+    grownDependants: [{ id: 'm9', name: 'মোহাম্মদ আব্দুর রহমান চৌধুরী' }],
     issuedCode: '481205',
     stepUp,
     problem: null,

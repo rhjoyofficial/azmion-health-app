@@ -79,6 +79,7 @@ final class IncidentController
     {
         $asked = $request->validate(['severity' => ['bail', 'required', 'string', Rule::enum(IncidentSeverity::class)],
             'note' => ['bail', 'required', 'string', 'min:'.ReportIncident::WORDS_MIN, 'max:'.MoveIncident::WORDS_MAX]]);
+        ReportIncident::assertNoPhone($asked['note'], 'note');
         $move->raise($staff, strtolower($incident), ETag::sent($request), IncidentSeverity::from($asked['severity']), trim($asked['note']));
 
         return self::back($request, $incident, 'raised');
@@ -89,6 +90,10 @@ final class IncidentController
     {
         /** @var array<string, string> $asked */
         $asked = $request->validate(array_fill_keys($fields, ['bail', 'required', 'string', 'max:'.MoveIncident::WORDS_MAX]));
+
+        foreach ($asked as $field => $words) {
+            ReportIncident::assertNoPhone($words, $field);
+        }
 
         return array_map(trim(...), $asked);
     }

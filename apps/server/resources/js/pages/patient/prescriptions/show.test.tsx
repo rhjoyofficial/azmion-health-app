@@ -68,6 +68,7 @@ const caregiver: RxPatientPaper = {
     state: 'valid',
     endedOn: null,
     cancelReason: null,
+    changeReason: null,
     newestUrl: null,
     today: [
         {
@@ -144,6 +145,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         it.each([
             ['the own one with a note', own],
             ['for a caregiver', caregiver],
+            ['a changed one', { ...own, changeReason: 'It was too strong' }],
             [
                 'a cancelled one',
                 {
@@ -161,6 +163,43 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         });
     },
 );
+
+it.each(['en', 'bn'] as const)(
+    'says what is different and why, before the medicines, in %s',
+    (locale) => {
+        show({ ...own, changeReason: 'It was too strong' }, locale);
+
+        const why = screen.getByText(
+            w(locale, 'rx_my.change.reason', { reason: 'It was too strong' }),
+        );
+        expect(why).toBeVisible();
+        expect(screen.getByText(w(locale, 'rx_my.change.title'))).toBeVisible();
+        expect(
+            why.compareDocumentPosition(
+                screen.getByText(w(locale, 'rx_my.medicines.title')),
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).not.toBe(0);
+    },
+);
+
+it('says nothing of a change where there was none, and leads from the old one to the reason', () => {
+    const { unmount } = show(own);
+    expect(screen.queryByText(w('en', 'rx_my.change.title'))).toBeNull();
+    unmount();
+
+    show({
+        ...own,
+        state: 'replaced',
+        endedOn: '2027-01-16',
+        newestUrl: '/app/prescriptions/rx-1',
+        today: [],
+    });
+    expect(
+        screen.getByRole('link', {
+            name: 'Open the newest version. It says what is different and why.',
+        }),
+    ).toHaveAttribute('href', '/app/prescriptions/rx-1');
+});
 
 it('says to everybody who should open it before the first dose, and to a caregiver nothing more', () => {
     show(caregiver);

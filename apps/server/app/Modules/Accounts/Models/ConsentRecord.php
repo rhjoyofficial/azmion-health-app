@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -22,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $recorded_at
  */
 #[UseFactory(ConsentRecordFactory::class)]
-final class ConsentRecord extends Model
+final class ConsentRecord extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<ConsentRecordFactory> */
     use HasFactory, ModuleRecord;
@@ -33,6 +35,12 @@ final class ConsentRecord extends Model
 
     // Append-only: no updated_at column.
     public const UPDATED_AT = null;
+
+    /** @return array<string, AuditField> seen_by: the persons whose names stood beside the yes for a grown-up dependant (FamilySight) */
+    public function auditFields(): array
+    {
+        return ['seen_by' => AuditField::Clear];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

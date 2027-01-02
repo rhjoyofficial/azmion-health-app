@@ -82,28 +82,28 @@ export function ConsentTextBlock({
     );
 }
 
+/** `shown`: what else stood beside the tick and belongs to it (besideNames). */
+type Ticked = Pick<ConsentTextLike, 'key' | 'version'> & { shown?: string };
+
+const shownAs = ({ version, shown }: Ticked) => `${version} ${shown ?? ''}`;
+
 /**
  * The ticks of the texts of a form. A tick belongs to the version it was put on: when a newer text
  * arrives while the page keeps its state (the server refused the save because the text changed),
  * the tick is off again, so nobody agrees to a text they did not tick.
  */
-export function useConsentTicks(
-    texts: Pick<ConsentTextLike, 'key' | 'version'>[],
-) {
-    const [ticked, setTicked] = useState<Record<string, number | null>>({});
+export function useConsentTicks(texts: Ticked[]) {
+    const [ticked, setTicked] = useState<Record<string, string | null>>({});
 
     return {
         /** By key of the text: ticked in the version shown now. */
         ticks: Object.fromEntries(
-            texts.map((text) => [text.key, ticked[text.key] === text.version]),
+            texts.map((text) => [text.key, ticked[text.key] === shownAs(text)]),
         ) as Record<string, boolean>,
-        setTick: (
-            text: Pick<ConsentTextLike, 'key' | 'version'>,
-            checked: boolean,
-        ) =>
+        setTick: (text: Ticked, checked: boolean) =>
             setTicked((all) => ({
                 ...all,
-                [text.key]: checked ? text.version : null,
+                [text.key]: checked ? shownAs(text) : null,
             })),
         /** Every tick off (the form starts again). */
         clearTicks: () => setTicked({}),

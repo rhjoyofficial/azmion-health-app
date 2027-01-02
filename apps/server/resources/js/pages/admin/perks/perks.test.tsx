@@ -164,6 +164,20 @@ describe('a new code', () => {
     });
 });
 
+it('writes a part of the price with its sign, and never "1 tokens"', () => {
+    const { unmount } = renderKit(<Steps {...steps} />);
+    expect(screen.getByText(/3%, at most 100৳/)).toBeVisible();
+    // The step of the shop has no upper limit: the sign alone says that it is no amount.
+    expect(screen.getByText(/3%$/)).toBeVisible();
+    unmount();
+
+    renderKit(<EarnRules {...rules} />);
+    expect(
+        screen.getByText(/Tokens are never worth more than 10% of what/),
+    ).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/\b1 tokens/);
+});
+
 describe('a step', () => {
     it('is asked to go on', async () => {
         renderKit(<Steps {...steps} />);

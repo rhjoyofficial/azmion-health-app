@@ -26,7 +26,7 @@ function RowLink({ row }: { row: SettingListRow }) {
     const { t, locale } = useI18n();
     const label = row.label[locale];
     const word =
-        row.stepUpClass === 'brand'
+        row.stepUpClass === 'brand' && row.canSeeValue
             ? t('admin_settings.brand_link')
             : row.canEdit
               ? t('admin_common.change')

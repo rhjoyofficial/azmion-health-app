@@ -13,10 +13,13 @@ use App\Modules\Booking\Enums\ReferralStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\Referral;
 use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Booking\Support\ReferralAccess;
 use App\Modules\Booking\Support\ReferralStates;
 use App\Modules\Booking\Support\ReferralTargets;
 use App\Modules\Doctors\Support\BookedWith;
+use App\Modules\Doctors\Support\SpecialityDoctors;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Str;
 
 /**
  * The words and links of the pages about a referral. Every address the browser gets stands here; a button that would be refused has no
@@ -34,6 +37,7 @@ final class ReferralPages
         private readonly ListReferrals $list,
         private readonly BookingAccess $bookings,
         private readonly BookingParts $parts,
+        private readonly ReferralAccess $access,
     ) {}
 
     public static function listUrl(string $personId): string
@@ -84,7 +88,7 @@ final class ReferralPages
             'acceptUrl' => $text === null ? null : "{$here}/accept",
             'declineUrl' => $isOpen ? "{$here}/decline" : null,
             'bookUrl' => $state !== ReferralState::Agreed || $toGone ? null
-                : ($referral->to_doctor_id === null ? BookingWay::doctors($personId) : BookingWay::start($personId, $referral->to_doctor_id)),
+                : ($referral->to_doctor_id === null ? BookingWay::doctors($personId, $referral->id) : BookingWay::start($personId, $referral->to_doctor_id)),
             'toGone' => $toGone,
             'bookingUrl' => $state === ReferralState::Booked ? "/app/people/{$personId}/bookings/{$referral->booking_id}" : null,
             'listUrl' => self::listUrl($personId),
@@ -97,6 +101,16 @@ final class ReferralPages
         $waiting = $this->list->waiting($basis, $personId);
 
         return $waiting === null ? null : ['waiting' => $waiting, 'url' => self::listUrl($personId)];
+    }
+
+    /** @return array{kind: string, from: string|null, speciality: string}|null FieldReferral, for the list of the doctors: an agreed referral to any doctor of a field */
+    public function field(string $personId, mixed $referralId): ?array
+    {
+        $referral = is_string($referralId) && Str::isUuid($referralId) ? $this->access->of($personId)->whereNull('to_doctor_id')->find(strtolower($referralId)) : null;
+        $slug = $referral === null || $this->states->of($referral) !== ReferralState::Agreed || ! $this->targets->isThere($referral) ? null
+            : SpecialityDoctors::slug((string) $referral->to_speciality_id);
+
+        return $referral === null || $slug === null ? null : ['kind' => $referral->kind, 'from' => $this->doctor($referral->from_doctor_id), 'speciality' => $slug];
     }
 
     /** @return array{kind: string, from: string|null}|null ReferralNote, for the page of the times */

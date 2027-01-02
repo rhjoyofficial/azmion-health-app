@@ -86,6 +86,8 @@ export type RxPatientPaper = {
     state: 'valid' | 'replaced' | 'cancelled';
     endedOn: string | null;
     cancelReason: string | null;
+    /** What the doctor wrote for the patient when this version took the place of the one before; null: the first version. */
+    changeReason: string | null;
     newestUrl: string | null;
     /** Empty for a paper that does not count any more. */
     today: RxTodayLine[];
