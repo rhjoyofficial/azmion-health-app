@@ -107,6 +107,7 @@ describe('before the deletion', function (): void {
     it('waits while a partner still works on an order of theirs, and for nobody else', function (): void {
         [, $other] = BookingFixtures::signedUp();
         $registry = app(PersonDataRegistry::class);
+        app()->setLocale('en');
 
         expect(gone22_blockers($this->person))->toBe(['live_order'])->and($registry->liveItemsFor($this->person->id))->toBe(['live_order'])
             ->and(gone22_blockers($other))->toBe([])->and($registry->liveItemsFor($other->id))->toBe([])
