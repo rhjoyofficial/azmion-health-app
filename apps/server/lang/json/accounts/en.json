@@ -339,6 +339,7 @@
     "accounts.admin.holds.id.person": "Person ID",
     "accounts.admin.holds.person_hint": "Copy it from Patient accounts, the consent log or a data request.",
     "accounts.admin.holds.error.person": "Type the person ID.",
+    "accounts.admin.holds.error.person_shape": "This is not a person ID. Copy it from Patient accounts: a long line of letters and digits, not the phone number.",
     "accounts.admin.holds.reason": "Reason for the hold",
     "accounts.admin.holds.reason_hint": "At least {min} characters: which office asked for the hold and why. Write no name here and no health details: the text is kept as it is.",
     "accounts.admin.holds.column.subject": "Held",

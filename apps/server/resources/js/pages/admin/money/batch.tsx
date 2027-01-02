@@ -254,6 +254,14 @@ function ItemCard({
                     })}
                 </p>
             )}
+            {item.waitsSince === null ? null : (
+                <Alert
+                    tone="info"
+                    title={t('money_office.batch.waits_since', {
+                        time: format.dateTime(item.waitsSince),
+                    })}
+                />
+            )}
             {item.notices.map((notice) => (
                 <Alert
                     key={notice}

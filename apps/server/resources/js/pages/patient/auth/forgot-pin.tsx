@@ -55,7 +55,15 @@ export default function ForgotPin(props: ForgotPinPageProps) {
                         current={stepNumber[step]}
                     />
                 )}
-                <ProblemAlert problem={props.problem} surface="patient_web" />
+                {/* The sign-in sends people here whose PIN an office reset: that is a step, not a mistake of theirs. */}
+                {props.problem?.code === 'pin_reset_required' ? (
+                    <Alert tone="info" title={t('auth.forgot.sent_here')} />
+                ) : (
+                    <ProblemAlert
+                        problem={props.problem}
+                        surface="patient_web"
+                    />
+                )}
                 <ErrorSummary errors={shown} focusKey={submits} />
                 <CodeSentStatus
                     phoneMasked={step === 'code' ? props.phoneMasked : null}

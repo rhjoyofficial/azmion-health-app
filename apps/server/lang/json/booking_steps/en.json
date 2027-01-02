@@ -11,6 +11,7 @@
     "booking_steps.held.doctor": "Your doctor",
     "booking_steps.held.number": "Booking number {number}",
     "booking_steps.clock.left": "Pay before the time runs out:",
+    "booking_steps.clock.until": "Pay until {time}",
     "booking_steps.clock.short": "Only a little time left to pay:",
     "booking_steps.clock.over": "The held time is over",
     "booking_steps.clock.spoken": "Less than {minutes} min left to pay",
