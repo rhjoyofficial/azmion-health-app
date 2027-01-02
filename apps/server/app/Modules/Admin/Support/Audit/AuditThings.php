@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Support\Audit;
 
+use App\Modules\Accounts\Models\AccessGrant;
+
 /**
  * What the audit log shows of each kind of thing (plan-WP-24 decision 18). Open: a thing of the office that no patient stands behind; its
  * open values are shown. Every other kind, also one nobody has listed, shows its kind and its id alone. AuditThingsTest asks the tables
@@ -48,7 +50,7 @@ final class AuditThings
 
     /** The other things of patients that somebody may look for by an id. */
     private const array CLOSED = [
-        'access_grants', 'account_invitations', 'assist_sessions', 'bookings', 'call_messages', 'caregiver_links', 'checkouts', 'complaints', 'consent_records', 'contact_messages',
+        AccessGrant::TABLE, 'account_invitations', 'assist_sessions', 'bookings', 'call_messages', 'caregiver_links', 'checkouts', 'complaints', 'consent_records', 'contact_messages',
         'data_rights_requests', 'device_sessions', 'doctor_earnings', 'export_jobs', 'family_groups', 'family_members', 'files', 'fraud_signals', 'invite_redemptions', 'invoices',
         'legal_holds', 'money_approvals', 'money_differences', 'patient_dues', 'payments', 'perk_credits', 'perk_returns', 'privacy_rules', 'phone_change_requests', 'queue_entries', 'refund_requests', 'refunds', 'reviews', 'service_orders', 'support_tasks',
         'support_threads', 'upload_sessions', 'user_roles', 'user_two_factor', 'wallet_adjustments', 'wallet_payouts',
