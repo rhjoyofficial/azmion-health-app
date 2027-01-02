@@ -15,10 +15,11 @@ use Tests\Support\UploadPictures;
  * To run it, with 7 GB of free memory, start the service in a project of its own and let the container of the tests into its network:
  *   docker compose -p <mine> -f infra/local/compose.yaml --profile scanner up -d --no-deps scanner
  *   docker network connect <mine>_scanner <container of the tests>
+ * Tests that run beside Docker and not in it: SCANNER_TEST_HOST=<address of the container in that network>.
  */
 
 beforeEach(function (): void {
-    FakeClamd::ask('scanner', 3310, 90);
+    FakeClamd::ask(getenv('SCANNER_TEST_HOST') ?: 'scanner', 3310, 90);
     $this->scanner = app(ClamdScanner::class);
     try {
         $this->signatures = $this->scanner->signatures();
