@@ -36,6 +36,15 @@ function rx25h_health(): ?string
     return null;
 }
 
+it('does not take a key that may delete nothing for a lock', function (): void {
+    $store = LockingStore::install();
+    $store->keepsTheDate = false;
+
+    expect(Artisan::call('prescriptions:verify'))->toBe(1)
+        ->and(Artisan::output())->toContain('the list of this night was not written (ListNotLocked)')
+        ->and(DB::table('audit_logs')->where('action', 'prescription.seal_list_written')->count())->toBe(0);
+});
+
 it('writes a list that nobody can take away before the audit log that knows it ends', function (): void {
     $store = LockingStore::install();
 
