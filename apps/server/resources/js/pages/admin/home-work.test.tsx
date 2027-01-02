@@ -4,7 +4,14 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -63,7 +70,13 @@ const work: StaffHomeWork = {
     againUrl: null,
 };
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+    // The day of the samples: a time alone is a time of today.
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2027-01-15T06:00:00Z'),
+    });
     vi.clearAllMocks();
     setAdminPage('/admin', { permissions: [] });
 });

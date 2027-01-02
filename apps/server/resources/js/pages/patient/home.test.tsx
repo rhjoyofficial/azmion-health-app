@@ -3,7 +3,14 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -25,7 +32,13 @@ useLooks();
 beforeEach(() => {
     vi.clearAllMocks();
     signedIn({}, '/app');
+    // The day of the fixtures: a time of another day stands there with its day.
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2027-01-15T06:30:00Z'),
+    });
 });
+afterEach(() => vi.useRealTimers());
 
 const withNext = (one: Partial<HomeConsult>): PatientHomePageProps => ({
     ...emptyHome,
@@ -145,6 +158,19 @@ describe('what is on now or next', () => {
             'doctor_out',
             { state: 'doctor_out', callUrl: null },
             /^The doctor cannot come\. See what you can do\.$/,
+            null,
+        ],
+        // Finding 54: at three in the afternoon "by 9:10 am" read as if it were over.
+        [
+            'unpaid until tomorrow',
+            { state: 'unpaid', until: '2027-01-16T03:10:00Z', callUrl: null },
+            /^Pay by 16\/01\/2027 9:10 am, or the time goes to somebody else\.$/,
+            'Pay now',
+        ],
+        [
+            'checked until tomorrow',
+            { state: 'checked', until: '2027-01-15T18:20:00Z', callUrl: null },
+            /^We are looking at your payment\. You hear from us by 16\/01\/2027 12:20 am\.$/,
             null,
         ],
     ])('%s: says what is to do', (_state, one, words, action) => {
@@ -370,4 +396,31 @@ describe('the ways on', () => {
             'Support',
         ]);
     });
+});
+
+it('asks for the open fee of a question to a doctor, and leads to its payment', () => {
+    renderKit(
+        <PatientHome
+            {...emptyHome}
+            waits={{
+                isRead: true,
+                data: [
+                    {
+                        key: 'chat_fee',
+                        count: null,
+                        taka: 200,
+                        at: null,
+                        title: null,
+                        url: '/app/people/p1/doctor-chats/c1/pay',
+                    },
+                ],
+            }}
+        />,
+    );
+
+    expect(
+        main().getByRole('link', {
+            name: 'Your question is not with a doctor yet. Still to pay: 200৳',
+        }),
+    ).toHaveAttribute('href', '/app/people/p1/doctor-chats/c1/pay');
 });

@@ -146,6 +146,8 @@ it('gives the home page the people to pick from: me first, then by name, with th
     FlowsFixtures::consent($user, $child->id);
     pick($child);
     expect($home()['currentId'])->toBe($child->id)
+        // The family of whoever looks: no way there while the pages are about somebody else (finding 55).
+        ->and($home()['addUrl'])->toBeNull()
         ->and($home()['people'][2])->toBe($row($child, 'dependant', 'daughter', false));
 });
 

@@ -42,7 +42,13 @@ export const helperTalk = (over: Partial<HelperTalk> = {}): HelperTalk => ({
         }),
     ],
     hasMore: false,
-    doctor: { canSend: true, isOnDuty: true, feeTaka: 0, chatId: null },
+    doctor: {
+        canSend: true,
+        isOnDuty: true,
+        feeTaka: 0,
+        chatId: null,
+        fee: null,
+    },
     help: null,
     ...over,
 });
@@ -90,6 +96,7 @@ export const doctorAnswer = (
         id: 'c1',
         state: 'waiting',
         fee: null,
+        paid: null,
         lines: [
             {
                 id: 'x1',

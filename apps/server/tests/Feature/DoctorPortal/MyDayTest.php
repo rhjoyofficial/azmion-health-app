@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Models\User;
 use App\Modules\Booking\Support\BookingPermissions;
+use App\Modules\DoctorPortal\Models\DoctorChat;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +15,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\OfficeFixtures;
+use Tests\Support\QueueFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\RxFixtures;
 
@@ -88,4 +91,23 @@ it('asks for the right to the queue', function (): void {
     });
 
     expect(w19DayOf())->toBeNull();
+});
+
+// Finding 69: the supervisor of the shift saw the line and met a 403 behind it.
+it('speaks of the chats only to whoever may open them', function (): void {
+    FlowsFixtures::boot();
+    BookingFixtures::shop();
+    [, $person] = BookingFixtures::signedUp();
+    $doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
+    $shift = QueueFixtures::shift($doctor);
+    DoctorChat::factory()->create(['person_id' => $person->id]);
+    $leader = Doctor::query()->findOrFail(DB::table('duty_shift_members')->where('duty_shift_id', $shift->id)->where('role', 'supervisor')->value('doctor_id'));
+    $chats = function (Doctor $who): array {
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn(RosterFixtures::login($who), Surface::Console);
+
+        return [w19DayOf()['chats'], test()->get('/console/chats')->getStatusCode()];
+    };
+
+    expect($chats($doctor))->toBe([1, 200])->and($chats($leader))->toBe([0, 403]);
 });

@@ -102,6 +102,14 @@ export const fullHome: PatientHomePageProps = {
             url: '/app/people/p1/dues',
         },
         {
+            key: 'chat_fee',
+            count: null,
+            taka: 200,
+            at: null,
+            title: null,
+            url: '/app/people/p1/doctor-chats/c1/pay',
+        },
+        {
             key: 'referrals',
             count: 1,
             taka: null,
