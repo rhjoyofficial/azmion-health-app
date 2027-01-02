@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Support;
 
+use App\Core\Database\InTransaction;
 use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The locks of a running call, in the one order (plan-WP-16, "Lock order"): person, slot, booking, consult, the open session, its
@@ -76,8 +76,6 @@ final class ConsultRows
 
     private static function insideTransaction(): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the rows of a call are locked inside a transaction');
-        }
+        InTransaction::assert('the rows of a call are locked inside a transaction');
     }
 }

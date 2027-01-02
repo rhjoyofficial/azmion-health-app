@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
 use App\Modules\Payments\Enums\PaperKind;
@@ -24,9 +25,7 @@ final class PaperNumbers
 
     public function next(PaperKind $kind, CarbonImmutable $at): string
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a number of a paper needs the transaction of its paper');
-        }
+        InTransaction::assert('a number of a paper needs the transaction of its paper');
         $letters = $this->settings->fresh('documents.number_prefix');
         $prefix = is_array($letters) ? ($letters[$kind->value] ?? null) : null;
         if (! is_string($prefix)) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Actions;
 
+use App\Core\Database\InTransaction;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,9 +16,7 @@ final class HoldConsult
     /** @return string|null `consults.status`; null: there is no consult */
     public function handle(string $bookingId): ?string
     {
-        if (DB::transactionLevel() === 0) {
-            throw new \LogicException('a consult is held inside a transaction');
-        }
+        InTransaction::assert('a consult is held inside a transaction');
         $rows = DB::select('UPDATE consults SET updated_at = updated_at WHERE booking_id = ? RETURNING status', [$bookingId]);
 
         return $rows === [] ? null : (string) $rows[0]->status;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Http\StaleWrite;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The one meeting point of everything that changes a doctor's calendar: the row of `doctor_calendars` (plan-WP-11
@@ -79,8 +79,6 @@ final class CalendarLock
 
     private static function insideTransaction(string $method): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException("CalendarLock::{$method}() must run inside the transaction that changes the calendar.");
-        }
+        InTransaction::assert("CalendarLock::{$method}() must run inside the transaction that changes the calendar.");
     }
 }

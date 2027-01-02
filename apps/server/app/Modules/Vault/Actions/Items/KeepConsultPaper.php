@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Actions\Items;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
@@ -17,8 +18,6 @@ use App\Modules\Vault\Support\StoredPage;
 use App\Modules\Vault\Support\TimelineRef;
 use App\Modules\Vault\Support\UploadStatus;
 use App\Modules\Vault\Support\VaultItemKind;
-use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Makes a stored picture a paper of the record that belongs to a consult (plan-WP-16 decision 19). It runs inside the transaction of the
@@ -32,9 +31,7 @@ final class KeepConsultPaper
 
     public function handle(User $sender, string $personId, string $consultId, string $uploadId, StoredPage $page, string $title, bool $isFromDoctor): ConsultPaper
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('KeepConsultPaper runs inside the transaction that holds the locks of the person and of the consult.');
-        }
+        InTransaction::assert('KeepConsultPaper runs inside the transaction that holds the locks of the person and of the consult.');
         $upload = UploadSession::query()->where('person_id', $personId)->whereKey($uploadId)->lockForUpdate()->firstOrFail();
         $item = VaultItem::query()->create([
             'person_id' => $personId, 'consult_id' => $consultId, 'kind' => VaultItemKind::Other->value, 'title' => $title,

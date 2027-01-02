@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Core\Database\Casts\PgArray;
+use App\Core\Database\InTransaction;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonSide;
@@ -47,9 +48,7 @@ final class BookingsToRemind
      */
     public function hold(array $ids): array
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a lock on bookings lives in a transaction');
-        }
+        InTransaction::assert('a lock on bookings lives in a transaction');
         $bookings = Booking::query()->whereIn('id', $ids)->where('status', BookingStatus::Confirmed->value)->whereNotNull('scheduled_start')
             ->whereNull('doctor_out_since')->orderBy('id')->sharedLock()->get()->all();
         $bookings = array_values($bookings);

@@ -6,6 +6,7 @@ namespace App\Core\Settings;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Database\InTransaction;
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Core\Ids\SystemActor;
 use App\Core\Settings\Checks\KeepsLess;
@@ -130,7 +131,7 @@ final class SettingsService
      */
     public function readAhead(array $keys, ?SettingScope $scope = null): void
     {
-        if ($keys === [] || DB::transactionLevel() === 0) {
+        if ($keys === [] || ! InTransaction::isOpen()) {
             return;
         }
         $chain = ($scope ?? SettingScope::global())->chain();

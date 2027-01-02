@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\DoctorPortal\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Modules\DoctorPortal\Models\BookingIntervention;
 use Carbon\CarbonImmutable;
@@ -193,8 +194,6 @@ final class Interventions
 
     private static function insideTransaction(): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('an intervention is written inside the transaction that changes its booking');
-        }
+        InTransaction::assert('an intervention is written inside the transaction that changes its booking');
     }
 }
