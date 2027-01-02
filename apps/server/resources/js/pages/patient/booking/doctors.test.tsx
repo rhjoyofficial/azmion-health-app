@@ -58,6 +58,7 @@ const page: BookingDoctorsPage = {
     ],
     bookingOpen: true,
     checkUrl: null,
+    referral: null,
     emergencyUrl: '/app/people/p1/emergency',
 };
 const t = (key: string, values = {}) => w('en', `booking_find.${key}`, values);
@@ -277,5 +278,42 @@ describe('the window that says the session ends', () => {
         ].map((one) => one.getAttribute('href'));
 
         expect(numbers).toEqual(['tel:999']);
+    });
+});
+
+describe('with a referral to any doctor of a field', () => {
+    const sent = {
+        kind: 'referral',
+        from: 'Dr. Haque',
+        speciality: 'gynaecology',
+    } as const;
+
+    it('has the field chosen and says who sent the patient', () => {
+        show({ referral: sent });
+
+        expect(
+            screen.getByRole('button', { name: 'Gynaecology' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        expect(
+            screen.getByText(
+                'Dr. Haque asked you to see a doctor of this field: Gynaecology. The price is that of a normal consult.',
+            ),
+        ).toBeVisible();
+    });
+
+    it('asks for more of the same field, and for all when the patient wants all', async () => {
+        show({ referral: sent });
+        await userEvent.click(
+            screen.getByRole('button', { name: t('doctors.more') }),
+        );
+        expect(last().options.headers).toEqual({
+            'X-Dorodi-Filter': 'speciality%3Dgynaecology',
+        });
+
+        await userEvent.click(
+            screen.getByRole('button', { name: t('doctors.all') }),
+        );
+        expect(last().options.headers).toEqual({});
+        expect(last().url).not.toContain('referral');
     });
 });
