@@ -20,9 +20,16 @@ final class StopReasons
         'wallet_balance', 'open_due', 'money_under_way',
     ];
 
+    /** One sentence for all three: what to end, which the office sees in its own lists, and not which of them it is. */
+    private const array LIVE = ['live_booking', 'live_order', 'open_call'];
+
     public static function sentence(string $word): string
     {
-        return Words::get('accounts_deletion.stop.'.(in_array($word, self::KNOWN, true) ? $word : 'other'));
+        return Words::get('accounts_deletion.stop.'.match (true) {
+            in_array($word, self::KNOWN, true) => $word,
+            in_array($word, self::LIVE, true) => 'something_live',
+            default => 'other',
+        });
     }
 
     /**

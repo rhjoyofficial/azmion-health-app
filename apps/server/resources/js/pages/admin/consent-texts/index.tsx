@@ -12,6 +12,7 @@ import type { BadgeTone } from '@/kit/display/badge';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Sheet } from '@/kit/feedback/sheet';
 import { Checkbox } from '@/kit/forms/checkbox';
+import { consentTextName } from '@/kit/accounts/consent-words';
 import { FieldError, FormField } from '@/kit/forms/form-field';
 import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { TextInput } from '@/kit/forms/text-input';
@@ -156,7 +157,7 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
                 return (
                     <AdminCard
                         key={row.key}
-                        title={row.key}
+                        title={consentTextName(t, row.key)}
                         actions={
                             hasDraft ? undefined : (
                                 <Button
@@ -166,7 +167,7 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
                                     onClick={() => start(row)}
                                     aria-label={t(
                                         'accounts.admin.texts.new_draft_of',
-                                        { key: row.key },
+                                        { key: consentTextName(t, row.key) },
                                     )}
                                 >
                                     {t('accounts.admin.texts.new_draft')}
@@ -214,7 +215,10 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
                                         aria-label={t(
                                             'accounts.admin.texts.version_of',
                                             {
-                                                key: row.key,
+                                                key: consentTextName(
+                                                    t,
+                                                    row.key,
+                                                ),
                                                 n: version.version,
                                             },
                                         )}
@@ -254,7 +258,7 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
                     }
                 }}
                 title={t('accounts.admin.texts.new_draft_of', {
-                    key: target?.key ?? '',
+                    key: consentTextName(t, target?.key ?? ''),
                 })}
                 description={t('accounts.admin.texts.new_draft.description')}
                 footer={

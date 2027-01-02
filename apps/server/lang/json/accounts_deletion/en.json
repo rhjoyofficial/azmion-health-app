@@ -16,6 +16,7 @@
     "accounts_deletion.stop.open_due": "An amount is still to be paid. It must be paid first, or our office cancels it.",
     "accounts_deletion.stop.other": "Another part of the system still needs this data.",
     "accounts_deletion.stop.requester_not_entitled": "The person who asked no longer manages this record.",
+    "accounts_deletion.stop.something_live": "A consult, a call or an order has no end yet. It must take place or be cancelled first.",
     "accounts_deletion.stop.sms_unavailable": "Text messages cannot be sent now.",
     "accounts_deletion.stop.wallet_balance": "There is money in the wallet. It must be spent or paid out first.",
     "accounts_deletion.typed_wrong": "These characters do not match. Look at the page and type them again."

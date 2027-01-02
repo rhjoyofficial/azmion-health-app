@@ -16,6 +16,7 @@
     "accounts_deletion.stop.open_due": "কিছু টাকা এখনও বাকি আছে। আগে সেটা দিতে হবে, অথবা আমাদের অফিস সেটা মওকুফ করবে।",
     "accounts_deletion.stop.other": "সিস্টেমের অন্য একটি অংশের এই তথ্য এখনও দরকার।",
     "accounts_deletion.stop.requester_not_entitled": "যিনি অনুরোধ করেছেন তিনি আর এই তথ্যের দেখাশোনা করেন না।",
+    "accounts_deletion.stop.something_live": "একটি পরামর্শ, কল বা অর্ডার এখনো শেষ হয়নি। আগে তা হতে হবে বা বাতিল করতে হবে।",
     "accounts_deletion.stop.sms_unavailable": "এখন এসএমএস পাঠানো যাচ্ছে না।",
     "accounts_deletion.stop.wallet_balance": "ওয়ালেটে টাকা আছে। আগে টাকাটা খরচ করতে হবে বা তুলে নিতে হবে।",
     "accounts_deletion.typed_wrong": "লেখাটি মেলেনি। পাতায় দেখে আবার লিখুন।"
