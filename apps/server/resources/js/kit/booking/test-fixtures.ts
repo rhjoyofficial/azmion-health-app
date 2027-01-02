@@ -95,6 +95,7 @@ export const stepsPage: BookingStepsPage = {
         lateRefundBp: 5000,
         lastHours: 6,
         maxMoves: 2,
+        line: null,
     },
     consent: consentStep,
     pay: { kind: 'redirect', url: PAY },

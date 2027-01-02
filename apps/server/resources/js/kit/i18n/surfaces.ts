@@ -111,6 +111,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'nav',
         'notices',
+        // Where the money is that goes back, in the words of the page of the payment.
+        'payments',
         'services',
     ],
     // "How was it?", opened from a notice: few words, and no other page carries them.
@@ -294,6 +296,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_rules',
         'admin_settings',
         'admin_staff',
+        'admin_system',
         'admin_videos',
         'video_reports',
         'auth',

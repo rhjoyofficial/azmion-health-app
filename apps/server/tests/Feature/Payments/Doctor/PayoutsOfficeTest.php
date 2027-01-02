@@ -171,6 +171,16 @@ describe('the requests', function (): void {
         expect(Earn::status($request))->toBe('rejected');
     });
 
+    it('shows a doctor who owes us among the others', function (): void {
+        Earn::ask($this->doctor, 2000);
+        $this->clock->advance('1 minute');
+        Earn::ask(Earn::doctor(1500), 1500);
+        Earn::ready($this->doctor, -3600);
+
+        expect(array_map(static fn (array $row): array => [$row['amountTaka'], $row['readyTaka'], $row['problem']], ($this->requests)()['requests']['data']))
+            ->toBe([[2000, -600, 'payout_below_zero'], [1500, 1500, null]]);
+    });
+
     it('has no button for the own money, and refuses the press', function (): void {
         $request = Earn::ask($this->doctor, 2000);
         Pay::samePhone($this->ann, Earn::login($this->doctor));

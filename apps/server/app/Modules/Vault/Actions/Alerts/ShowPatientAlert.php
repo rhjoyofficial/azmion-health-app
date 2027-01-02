@@ -41,6 +41,18 @@ final readonly class ShowPatientAlert
         return new PatientAlert($alert, ShownValue::of([$value])[0], $alert->rule, is_string($upazila) ? $upazila : null);
     }
 
+    /**
+     * Of the notices: which of these alerts of one person the viewer could open now.
+     *
+     * @param  list<string>  $alertIds
+     * @return list<string>
+     */
+    public function readable(User $viewer, string $personId, array $alertIds): array
+    {
+        return $this->access->basis($viewer, $personId, VaultRight::LogValue) === null ? []
+            : array_values($this->seen($viewer, $personId)->whereKey($alertIds)->pluck('critical_alerts.id')->map(strval(...))->all());
+    }
+
     /** The newest alert that waits for a doctor and has been escalated, for the banner; null also for a reader who may not see alerts. */
     public function waiting(User $viewer, string $personId): ?string
     {

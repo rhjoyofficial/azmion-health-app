@@ -91,19 +91,20 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
 // plan-WP-25: the rules of the nightly deletion name five of these: five less.
 // plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
-const SETTINGS_NOT_READ_YET_MAX = 88;
+// plan-WP-26 part 26h: a call reads ai.indicator and low_data.video_off_by_default: two less. What nothing reads is off the page
+// (SettingsWithoutEffect, SettingsOnThePageTest).
+const SETTINGS_NOT_READ_YET_MAX = 86;
 
 const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
-    'ai.indicator', 'ai.live_batch_ms',
+    'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage',
-    'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
     'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',

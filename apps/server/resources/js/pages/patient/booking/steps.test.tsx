@@ -363,4 +363,35 @@ describe('a doctor now, before it is paid', () => {
         expect(screen.queryByText(/This time is held/)).toBeNull();
         expect(screen.queryByText(/Let this time go/)).toBeNull();
     });
+
+    it('shows the rules of the line before paying, and none about hours before a start', () => {
+        renderKit(
+            <BookingSteps
+                {...now}
+                rules={{
+                    ...now.rules,
+                    line: {
+                        beforeDoctorBp: 10000,
+                        afterDoctorBp: 5000,
+                        noDoctorBp: 10000,
+                    },
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                'Before a doctor takes you: all of the fee comes back.',
+            ),
+        ).toBeVisible();
+        expect(
+            screen.getByText('After a doctor has taken you: 50% comes back.'),
+        ).toBeVisible();
+        expect(
+            screen.getByText(
+                'If no doctor comes, you get all of the fee back.',
+            ),
+        ).toBeVisible();
+        expect(screen.queryByText(/hours before/)).toBeNull();
+    });
 });

@@ -9,7 +9,6 @@ use App\Core\Time\Clock;
 use App\Modules\Foundation\Backups\BackupsCheck;
 use App\Modules\Foundation\Models\ServiceCheck;
 use App\Modules\Foundation\Support\SecurityNotices;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -34,7 +33,7 @@ final class WatchBackupsJob implements ShouldQueue
         $now = $clock->now();
         $red = $check->red();
         foreach (BackupsCheck::ALL as $part) {
-            $since = $this->redSince($part);
+            $since = ServiceCheck::redSince($part);
             ServiceCheck::query()->create(['service' => $part, 'checked_at' => $now, 'ok' => ! isset($red[$part])]);
             if (isset($red[$part])) {
                 $days = (int) floor(($since ?? $now)->diffInDays($now));
@@ -43,15 +42,6 @@ final class WatchBackupsJob implements ShouldQueue
                 $this->tell($notifier, self::WELL, "{$part}:{$since->getTimestamp()}:well");
             }
         }
-    }
-
-    /** When the part turned red that is red until now; null when it was well at the last look, or nobody has looked yet. */
-    private function redSince(string $part): ?CarbonImmutable
-    {
-        $wasWell = ServiceCheck::query()->where('service', $part)->where('ok', true)->max('checked_at');
-        $since = ServiceCheck::query()->where('service', $part)->where('ok', false)->when($wasWell !== null, fn ($query) => $query->where('checked_at', '>', $wasWell))->min('checked_at');
-
-        return is_string($since) ? CarbonImmutable::parse($since) : null;
     }
 
     private function tell(Notifier $notifier, string $key, string $once): void

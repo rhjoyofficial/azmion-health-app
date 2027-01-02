@@ -34,7 +34,7 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 
 - **One recorder job for each voice and each picture**, in pieces of `recordings.piece_minutes`; two pieces overlap by 5 seconds. `Actions/Recording/KeepRecording` runs with every look and makes the recorder (`Support/LiveKit/Recorder`) fit the room: whatever went wrong is made good by the next look, 15 seconds later.
 - **The gate waits for the recorder.** `Support/WhyOpen` names the reason it opens. After `recordings.wait_seconds`, or at once when the disk is full, the doctor may begin without a recording (`Actions/Room/BeginWithoutRecording`), and the office is told.
-- **Both pages say what is true** (`Support/RecordingShown`), from our rows alone.
+- **Both pages say what is true** (`Support/RecordingShown`), from our rows alone. "AI is listening" stands there only when the office has switched `ai.indicator` on and the AI really gets this recording (`Contracts/AiInCall`, answered by the module AI).
 - **A clear file lives for minutes.** The recorder writes into the bucket `intake` with a key that may only write. `Jobs/SealTrackJob` seals the file into `recordings`, opens it once to check, then deletes the clear one. `Jobs/BringBackupInJob` does the same every minute for whatever came late, and gives up what never came.
 - **For other modules:** `Events/RecordingPieceSealed` for each sealed piece, `Events/RecordingFinished` when the recording is settled (`ready`, `partial` or `failed`).
 - **Health check `recordings`:** no room on the disk, a recorder that does not begin, pieces that do not come.

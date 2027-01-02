@@ -47,6 +47,12 @@ final class SaveDraftRequest extends FormRequest
         ];
     }
 
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return DraftInput::names();
+    }
+
     /** @return array<string, mixed> */
     public function draft(): array
     {

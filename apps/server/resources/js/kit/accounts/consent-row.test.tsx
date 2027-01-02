@@ -138,13 +138,13 @@ describe('ConsentRow', () => {
     it('shows the key itself for a text of a later module', () => {
         renderKit(
             <ConsentRow
-                row={{ ...given, documentKey: 'pharmacy_send' }}
+                row={{ ...given, documentKey: 'a_later_module' }}
                 onRead={() => undefined}
             />,
         );
 
         expect(
-            screen.getByRole('heading', { name: 'pharmacy_send' }),
+            screen.getByRole('heading', { name: 'a_later_module' }),
         ).toBeVisible();
     });
 
@@ -214,6 +214,22 @@ describe('ConsentRow', () => {
                 ).toBeTruthy();
             }
         }
+    });
+});
+
+describe('the name of a consent', () => {
+    it.each([
+        ['consult_consent', 'Consent to a consult'],
+        ['referral_share', 'Consent to go to another doctor'],
+        ['pharmacy_send', 'Sending a prescription to a pharmacy'],
+        ['invitee_call', 'Joining the call of somebody else'],
+    ])('%s has words and is never shown as its key', (documentKey, name) => {
+        renderKit(
+            <ConsentRow row={{ ...given, documentKey }} onRead={vi.fn()} />,
+        );
+
+        expect(screen.getByRole('heading', { name })).toBeVisible();
+        expect(screen.queryByText(documentKey)).toBeNull();
     });
 });
 

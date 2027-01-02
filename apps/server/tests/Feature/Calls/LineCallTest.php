@@ -40,12 +40,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\BookingFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\DutyFixtures as Duty;
 use Tests\Support\DutyPagesContract;
 use Tests\Support\MessageFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
+use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures as Q;
 use Tests\Support\RosterFixtures;
 
@@ -147,6 +149,17 @@ it('leads the patient from the waiting page and the doctor from the desk into th
     expect(call16_line_page($scene))->state->toBe('assigned')->callUrl->toBe($patient)->leave->toBeNull()
         ->and(call16_line_desk($scene)['callUrl'])->toBe("/console/consults/{$scene->consultId}/work");
 });
+
+it('leads a caregiver from the waiting page into the call only with the right to join calls', function (array $scopes, bool $may): void {
+    $scene = CallScene::fromTheLine();
+    $url = "/app/people/{$scene->person->id}/bookings/{$scene->bookingId}/queue";
+    PeopleFixtures::web(BookingFixtures::caregiver($scene->person, $scopes));
+    $page = PeopleFixtures::page($url)[1];
+
+    expect($page)->state->toBe('assigned')
+        ->callUrl->toBe($may ? "/app/people/{$scene->person->id}/consults/{$scene->consultId}/call" : null)
+        ->callClosed->toBe($may ? null : __('booking_errors.call_not_yours'));
+})->with(['with it' => [['bookings', 'consults'], true], 'without it' => [['bookings'], false]]);
 
 it('keeps the practice button where calls are switched off', function (): void {
     $scene = CallScene::fromTheLine();

@@ -115,10 +115,13 @@ it('goes to the payment, and after it to the waiting page', function (): void {
     PeopleFixtures::visit("{$page}/queue")->assertRedirect($page);
     [$name, $steps] = PeopleFixtures::page($page);
     expect($name)->toBe('patient/booking/steps')->and($steps['timesUrl'])->toBe($this->start)->and($steps['cancel']['url'])->toBe("{$page}/cancel")
-        ->and(w12b_startPage())->runningUrl->toBe($page)->joinUrl->toBeNull();
+        ->and(w12b_startPage())->runningUrl->toBe($page)->joinUrl->toBeNull()
+        // The rules of the line and not those of an appointment: nothing here begins at an hour that one could cancel "24 hours before".
+        ->and($steps['rules']['line'])->toBe(['beforeDoctorBp' => 10000, 'afterDoctorBp' => 5000, 'noDoctorBp' => 10000]);
 
     Q::paid($booking);
     expect(PeopleFixtures::page($page)[1]['own']['waitUrl'])->toBe("{$page}/queue")
+        ->and(PeopleFixtures::page($page)[1]['own']['rules']['line'])->toBe(['beforeDoctorBp' => 10000, 'afterDoctorBp' => 5000, 'noDoctorBp' => 10000])
         ->and(w12b_startPage())->runningUrl->toBe("{$page}/queue");
 });
 

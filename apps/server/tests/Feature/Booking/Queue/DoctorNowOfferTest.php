@@ -89,6 +89,12 @@ it('is offered nowhere without a price or without a way to pay, and its address 
     }],
 ]);
 
+it('stands in the menu of every page of the patient, also of those that staff and doctors have too', function (string $address): void {
+    Q::price();
+
+    expect(PeopleFixtures::visit($address)->assertOk()->viewData('page')['props']['doctorNow'] ?? null)->toBeTrue();
+})->with(['/app/account', '/app/notices', '/app/support', '/app/complaints']);
+
 it('is still offered while no shift runs: the page says when the next begins', function (): void {
     Q::price();
     DB::table('duty_shifts')->update(['ends_at' => now()]);
