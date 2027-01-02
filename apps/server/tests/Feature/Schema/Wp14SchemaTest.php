@@ -25,6 +25,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseHardening;
 
 /*
  * The database rules of WP-14a's four migrations (plan-WP-14 "Database first", holes V1 to V5 and V8): discounts are put aside while a
@@ -531,8 +532,14 @@ describe('the way back', function (): void {
         SQL))->pluck('v', 'k')->sortKeys()->all();
     $go = function (string $way): void {
         $all = [...WP14A_MIGRATIONS, ...WP14A_ON_TOP];
+        if ($way === 'down') {
+            DatabaseHardening::off();
+        }
         foreach ($way === 'up' ? $all : array_reverse($all) as $name) {
             (require database_path("migrations/{$name}.php"))->{$way}();
+        }
+        if ($way === 'up') {
+            DatabaseHardening::on();
         }
     };
 

@@ -7,6 +7,7 @@ use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Foundation\Backups\QuietMoment;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\DatabaseHardening;
 use Tests\Support\SmallAccount;
 
 /*
@@ -52,6 +53,13 @@ describe('the place where a function looks for its tables', function (): void {
               AND NOT coalesce(p.proconfig, '{}') @> ARRAY['search_path=pg_catalog, public, pg_temp'] ORDER BY 1");
 
         expect(array_column($open, 'name'))->toBe([], 'write SET search_path = pg_catalog, public, pg_temp behind LANGUAGE in these functions');
+    });
+
+    it('is not what current_schema() says any more, so no function asks that', function (): void {
+        // The first place is pg_catalog now: a guard that looks for "the tables of the current schema" would find none, and let everything through.
+        $asks = DB::select('SELECT p.proname AS name FROM pg_proc p WHERE '.SMALL25_OWN." AND p.prosrc ~* 'current_schema' ORDER BY 1");
+
+        expect(array_column($asks, 'name'))->toBe([], "write 'public' in these functions");
     });
 
     it('so a table of one\'s own in front of ours deceives no guard', function (): void {
@@ -191,16 +199,11 @@ describe('the tables that only the seeders and the migrations change', function 
 
 it('goes back and comes again', function (): void {
     $state = fn (): array => DB::select('SELECT p.oid::regprocedure::text AS name, p.prosrc, p.proconfig, p.prosecdef, p.proacl FROM pg_proc p WHERE '.SMALL25_OWN.' ORDER BY 1');
-    $files = glob(database_path('migrations/2026_12_31_02505*.php')) ?: [];
     $now = $state();
-    foreach (array_reverse($files) as $file) {
-        (require $file)->down();
-    }
+    DatabaseHardening::off();
 
     expect(DB::table('pg_proc')->whereRaw("prosrc ~ 'owner_door_open'")->count())->toBe(0)
         ->and(DB::table('pg_proc')->whereIn('proname', ['owner_door_open', 'writers_now'])->count())->toBe(0);
-    foreach ($files as $file) {
-        (require $file)->up();
-    }
+    DatabaseHardening::on();
     expect($state())->toEqual($now);
 });
