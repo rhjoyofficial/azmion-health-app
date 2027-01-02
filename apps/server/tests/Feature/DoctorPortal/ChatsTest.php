@@ -9,6 +9,10 @@ use App\Modules\DoctorPortal\Events\DoctorChatAnswered;
 use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Models\DoctorChatMessage;
+use App\Modules\DoctorPortal\Support\WorkPermissions;
+use App\Modules\Doctors\Models\DutyShift;
+use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Models\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -124,6 +128,54 @@ it('goes back by its doctor, and by the supervisor of the shift with a reason, w
     $this->postJson($row['takeBackUrl'], ['reason' => 'The doctor lost the line'])->assertOk();
 
     expect($this->chat->refresh()->status)->toBe('waiting')->and($this->chat->sla_due_at->equalTo($due))->toBeTrue();
+});
+
+/** The supervisor of the shift with the role SUP alone: no right to answer chats. */
+function onlySup19(DutyShift $shift): User
+{
+    $leader = DutyFixtures::leader($shift);
+    UserRole::query()->where('user_id', $leader->id)->where('role_id', Role::query()->where('code', 'DOC')->value('id'))->delete();
+    app()->forgetScopedInstances();
+
+    return $leader;
+}
+
+it('lets whoever only leads the shift give a chat to another doctor, and shows nothing of the patient', function (): void {
+    $waiting = DoctorChat::factory()->create();
+    ($this->as)($this->ann);
+    $this->postJson("/console/chats/{$this->chat->id}/claim")->assertOk();
+    $leader = onlySup19($this->shift);
+    RxFixtures::onConsole($leader);
+    expect($leader->can(WorkPermissions::CHAT_ANSWER))->toBeFalse();
+
+    $page = $this->get('/console/chats')->assertOk();
+    $inbox = $page->viewData('page')['props']['inbox'];
+    expect($inbox)->toMatchArray(['mayAnswer' => false, 'isOnShift' => true, 'waiting' => [], 'mine' => []])
+        ->and($inbox['ofShift'])->toHaveCount(1)
+        ->and(array_keys($inbox['ofShift'][0]))->toBe(['id', 'since', 'dueAt', 'doctorName', 'takeBackUrl'])
+        ->and($page->getContent())->not->toContain('Rahima')->not->toContain('sugar')->not->toContain($this->person->id)->not->toContain($waiting->id);
+    // The chat itself, taking one, answering and giving back as its doctor stay closed.
+    $this->get("/console/chats/{$this->chat->id}")->assertForbidden();
+    $this->postJson("/console/chats/{$waiting->id}/claim")->assertForbidden();
+    RxFixtures::post("/console/chats/{$this->chat->id}/answer", ['text' => 'Hello'])->assertForbidden();
+    $this->postJson("/console/chats/{$this->chat->id}/give-back")->assertForbidden();
+
+    $this->postJson($inbox['ofShift'][0]['takeBackUrl'], ['reason' => 'The doctor lost the line'])->assertOk();
+    expect($this->chat->refresh()->status)->toBe('waiting')
+        ->and(($this->inbox)()['ofShift'])->toBe([])
+        ->and(DB::table('access_logs')->where('person_id', $this->person->id)->where('user_id', $leader->id)->count())->toBe(0);
+});
+
+it('shows whoever only leads a shift nothing outside of that shift', function (): void {
+    ($this->as)($this->ann);
+    $this->postJson("/console/chats/{$this->chat->id}/claim")->assertOk();
+    RxFixtures::onConsole(onlySup19($this->shift));
+    $takeBack = ($this->inbox)()['ofShift'][0]['takeBackUrl'];
+    $this->clock->set('2027-01-15 11:00:01');
+
+    expect(($this->inbox)())->toMatchArray(['mayAnswer' => false, 'isOnShift' => false, 'waiting' => [], 'mine' => [], 'ofShift' => []]);
+    $this->postJson($takeBack, ['reason' => 'The doctor lost the line'])->assertNotFound();
+    expect($this->chat->refresh()->status)->toBe('assigned');
 });
 
 it('waits for the next shift when its doctor went home, and an answered one stays', function (): void {

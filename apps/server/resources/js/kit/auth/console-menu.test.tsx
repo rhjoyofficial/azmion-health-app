@@ -35,6 +35,7 @@ const shifts = w('en', 'roster.my.title');
 const duty = w('en', 'duty_desk.menu');
 const security = w('en', 'auth.security.title');
 const consults = w('en', 'nav.console.consults');
+const chats = w('en', 'nav.console.inbox');
 const videos = w('en', 'nav.console.videos');
 
 it('shows an applicant the security page, and no duty shifts', () => {
@@ -58,6 +59,14 @@ it('shows the booked consults to a doctor who may read them, and to nobody else'
 
 it('hides the booked consults from an applicant', () => {
     expect(menu([])).not.toContain(consults);
+});
+
+it.each([
+    ['a doctor who may answer', ['doctor_portal.chats.answer'], true],
+    ['who only leads a shift', ['doctor_portal.queue.assign'], true],
+    ['an applicant', [], false],
+])('has the chats in the menu for %s: %s', (_who, permissions, isThere) => {
+    expect(menu(permissions).includes(chats)).toBe(isThere);
 });
 
 it('leads a patient to the doctors and to the own consults', () => {

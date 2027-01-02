@@ -4,6 +4,7 @@ import type { WorkChat, WorkInbox, WorkNumbers } from '@/types/work-pages';
 export const inbox: WorkInbox = {
     serverNow: '2027-01-15T06:00:00Z',
     isOnShift: true,
+    mayAnswer: true,
     waiting: [
         {
             id: 'c1',

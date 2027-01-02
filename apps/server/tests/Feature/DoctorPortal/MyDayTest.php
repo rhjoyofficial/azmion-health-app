@@ -95,14 +95,14 @@ it('asks for the right to the queue', function (): void {
     expect(w19DayOf())->toBeNull();
 });
 
-// Finding 69: the supervisor of the shift saw the line and met a 403 behind it.
-it('speaks of the chats only to whoever may open them', function (): void {
+// Finding 69: the supervisor of the shift saw the line and met a 403 behind it. Now the line speaks of what that login can do there.
+it('speaks of the chats each login can do something about', function (): void {
     FlowsFixtures::boot();
     BookingFixtures::shop();
     [, $person] = BookingFixtures::signedUp();
     $doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
     $shift = QueueFixtures::shift($doctor);
-    DoctorChat::factory()->create(['person_id' => $person->id]);
+    $chat = DoctorChat::factory()->create(['person_id' => $person->id]);
     $leader = Doctor::query()->findOrFail(DB::table('duty_shift_members')->where('duty_shift_id', $shift->id)->where('role', 'supervisor')->value('doctor_id'));
     // One who only leads the shift: whoever is a doctor too may answer chats.
     UserRole::query()->where('user_id', $leader->user_id)->where('role_id', Role::query()->where('code', 'DOC')->value('id'))->delete();
@@ -113,5 +113,8 @@ it('speaks of the chats only to whoever may open them', function (): void {
         return [w19DayOf()['chats'], test()->get('/console/chats')->getStatusCode()];
     };
 
-    expect($chats($doctor))->toBe([1, 200])->and($chats($leader))->toBe([0, 403]);
+    expect($chats($doctor))->toBe([1, 200])->and($chats($leader))->toBe([0, 200]);
+    // A doctor of the shift has it: the one who leads can give it to another.
+    $chat->update(['status' => 'assigned', 'assigned_doctor_id' => $doctor->id, 'assigned_at' => now(), 'claimed_shift_id' => $shift->id]);
+    expect($chats($leader))->toBe([1, 200]);
 });

@@ -81,6 +81,52 @@ describe('the inbox of the chats', () => {
         ).toHaveAttribute('href', '/console/chats/c2');
     });
 
+    it('shows whoever only leads the shift what its doctors have, and nothing to take or to answer', async () => {
+        const lead = {
+            ...inbox,
+            mayAnswer: false,
+            waiting: [],
+            mine: [],
+            ofShift: [heldByOther],
+        };
+        const { container, rerender } = renderKit(
+            <Chats inbox={lead} reasonMinChars={10} />,
+        );
+
+        expect(
+            screen.getByRole('button', {
+                name: 'Give it to another doctor: the chat of Kamal Uddin',
+            }),
+        ).toBeEnabled();
+        expect(screen.queryByText('My chats')).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('Waiting for a doctor'),
+        ).not.toBeInTheDocument();
+        await expectNoAxeViolations(container);
+
+        rerender(
+            <Chats inbox={{ ...lead, ofShift: [] }} reasonMinChars={10} />,
+        );
+        expect(
+            screen.getByText('No doctor of this shift has a chat now.'),
+        ).toBeInTheDocument();
+
+        rerender(
+            <Chats
+                inbox={{ ...lead, isOnShift: false, ofShift: [] }}
+                reasonMinChars={10}
+            />,
+        );
+        expect(
+            screen.getByText('You are not on a shift now'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'While you lead a shift, you see here which chats its doctors have.',
+            ),
+        ).toBeInTheDocument();
+    });
+
     it('asks a supervisor for a reason before a chat goes to another doctor', async () => {
         answer(200, { url: '/console/chats' });
         renderKit(
