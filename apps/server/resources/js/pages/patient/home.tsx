@@ -157,6 +157,7 @@ function Running({ one }: { one: HomeRunning }) {
                         : t('home.now.minutes', { minutes: one.waitMinutes })}
                 </Line>
             ) : null}
+            {one.callClosed === null ? null : <Line>{one.callClosed}</Line>}
             <div className="flex flex-wrap gap-2">
                 {one.callUrl === null ? null : (
                     <Way href={one.callUrl} isFirst isCall>
@@ -202,6 +203,7 @@ function Consult({ one }: { one: HomeConsult }) {
                     })}
                 </p>
             )}
+            {one.callClosed === null ? null : <Line>{one.callClosed}</Line>}
             <div className="flex flex-wrap gap-2">
                 {one.callUrl === null ? null : (
                     <Way

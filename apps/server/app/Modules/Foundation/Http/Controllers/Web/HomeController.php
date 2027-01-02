@@ -30,10 +30,11 @@ final class HomeController
         $user = $request->user();
         // Bound by Accounts (plan-WP-08 decision 2, PA-17), which this module may not name.
         $people = $user instanceof User && app()->bound(PickedPerson::class) ? app(PickedPerson::class) : null;
+        // Saves the question about the picker alone: who may see what, and the access log, never listen to what a browser says.
         $isAgain = $request->header(Header::PARTIAL_COMPONENT) === 'patient/home';
         $picker = $user instanceof User && ! $isAgain ? $people?->picker($request, $user) : null;
         $personId = $picker['currentId'] ?? ($user instanceof User ? $people?->currentId($request, $user) : null);
-        $ask = $user instanceof User && $personId !== null ? new HomeAsk($user, $personId, $isAgain) : null;
+        $ask = $user instanceof User && $personId !== null ? new HomeAsk($user, $personId) : null;
 
         return Inertia::render('patient/home', [
             'picker' => fn (): ?array => $picker ?? ($user instanceof User ? $people?->picker($request, $user) : null),

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
-use App\Core\Audit\AccessLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\HomeAsk;
 use App\Core\Ui\HomeLine;
 use App\Core\Ui\HomePart;
+use App\Core\Ui\HomeReads;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
@@ -33,7 +33,7 @@ final readonly class PapersHome implements HomePart
         private PatientPapers $papers,
         private UpcomingBookings $bookings,
         private SettingsService $settings,
-        private AccessLogger $accessLog,
+        private HomeReads $reads,
         private Clock $clock,
     ) {}
 
@@ -68,8 +68,8 @@ final readonly class PapersHome implements HomePart
             if ($this->bookings->hasWithDoctor($ask->personId, $paper->doctor_id, DhakaTime::dayEnd(CarbonImmutable::parse((string) $paper->getAttribute('signed_at'))))) {
                 continue;
             }
-            if ($basis !== PersonBasis::Own && ! $ask->isAgain) {
-                $this->accessLog->logMany([['person' => $ask->personId, 'subject' => $paper]], PersonAccess::accessBasis($basis));
+            if ($basis !== PersonBasis::Own) {
+                $this->reads->write($ask, [$paper], PersonAccess::accessBasis($basis));
             }
 
             return [new HomeLine('follow_up', PatientPage::bookUrl($ask->personId, $paper->doctor_id), at: (string) $paper->getAttribute('due_on'))];

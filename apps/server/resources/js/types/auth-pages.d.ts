@@ -370,6 +370,8 @@ export type HomeRunning = {
     url: string;
     /** A page of its own, so a plain link: only its own answer allows the camera. */
     callUrl: string | null;
+    /** Why this login has no way into a call that is open: a caregiver may book and not join. */
+    callClosed: string | null;
 };
 
 /** One of the next consults. */
@@ -391,6 +393,8 @@ export type HomeConsult = {
     needsForm: boolean;
     url: string;
     callUrl: string | null;
+    /** Why this login has no way into a call that is open: a caregiver may book and not join. */
+    callClosed: string | null;
 };
 
 export type HomeNext = {

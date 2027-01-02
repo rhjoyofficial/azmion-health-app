@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Http\Support;
 
-use App\Core\Audit\AccessLogger;
 use App\Core\Directory\DoctorNow;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\HomeAsk;
 use App\Core\Ui\HomeLine;
 use App\Core\Ui\HomePart;
+use App\Core\Ui\HomeReads;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
@@ -19,7 +19,6 @@ use App\Modules\Booking\Actions\Booking\ListBookings;
 use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Queue\ReadQueue;
 use App\Modules\Booking\Actions\Referrals\ListReferrals;
-use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
@@ -37,12 +36,14 @@ use Carbon\CarbonImmutable;
 /**
  * The consults of a person on the home page (PA-15, WP-26): help in danger, the place in the line of "a doctor now", the next consults and
  * what each still needs, and the ways to a doctor. Only for the patient's side; whoever reads it for somebody else leaves the same line in
- * the access log as the list of consults does, once for a visit and not for each question of the open page.
+ * the access log as the list of consults does (HomeReads).
  */
 final readonly class BookingHome implements HomePart
 {
     /** Three consults say what comes; the list has the rest. */
     private const int MOST = 3;
+
+    private const array NO_CALL = ['callUrl' => null, 'callClosed' => null];
 
     public function __construct(
         private PersonGuard $guard,
@@ -55,11 +56,10 @@ final readonly class BookingHome implements HomePart
         private ListReferrals $referrals,
         private BookingParts $parts,
         private OpenForm $form,
-        private CallDoor $call,
         private RoomOpens $opens,
         private CannotCome $cannotCome,
         private BookedWith $with,
-        private AccessLogger $accessLog,
+        private HomeReads $reads,
         private Clock $clock,
     ) {}
 
@@ -100,11 +100,11 @@ final readonly class BookingHome implements HomePart
         if ($instant === null && $shown === []) {
             return null;
         }
-        if ($basis !== PersonBasis::Own && ! $ask->isAgain) {
-            $this->accessLog->logMany(array_map(static fn (Booking $one): array => ['person' => $ask->personId, 'subject' => $one], $instant === null ? $shown : [$instant, ...$shown]), PersonAccess::accessBasis($basis));
-        }
         $runs = $instant === null ? null : $this->instant($ask, $instant, $checked[$instant->id] ?? null);
         $rows = $this->rows($ask, $shown, $checked);
+        if ($basis !== PersonBasis::Own) {
+            $this->reads->write($ask, $instant === null ? $shown : [$instant, ...$shown], PersonAccess::accessBasis($basis));
+        }
 
         return [
             'running' => $runs,
@@ -136,7 +136,7 @@ final readonly class BookingHome implements HomePart
             'ahead' => $place->ahead,
             'waitMinutes' => $place->waitMinutes,
             'url' => RunningInstant::address($booking),
-            'callUrl' => $place->word === QueuePlace::ASSIGNED ? $this->call->forPatient($booking->id, $ask->personId) : null,
+            ...($place->word === QueuePlace::ASSIGNED ? $this->parts->callWay($ask->viewer, $booking) : self::NO_CALL),
         ];
     }
 
@@ -155,6 +155,8 @@ final readonly class BookingHome implements HomePart
         $ends = $this->with->ends($ids('slot_id'));
         $out = MyBookingPages::outOf($bookings, $this->cannotCome);
         $told = $this->told($ask, $bookings);
+        // A caregiver may book and not join: nobody is told a time from which they can.
+        $mayJoin = $this->guard->basisOf($ask->viewer, $ask->personId, Scope::Consults) !== null;
         $today = DhakaTime::date($this->clock->now());
         $tomorrow = DhakaTime::date($this->clock->now()->addDay());
 
@@ -165,7 +167,7 @@ final readonly class BookingHome implements HomePart
             $opensAt = $this->opens->at($start);
             $isPaid = $booking->status !== BookingStatus::PendingPayment->value;
             $isOut = isset($out[$booking->id]);
-            $callUrl = $isPaid && ! $isOut && $this->clock->now()->greaterThanOrEqualTo($opensAt) ? $this->call->forPatient($booking->id, $ask->personId) : null;
+            $call = $isPaid && ! $isOut && $this->clock->now()->greaterThanOrEqualTo($opensAt) ? $this->parts->callWay($ask->viewer, $booking) : self::NO_CALL;
             $doctor = $doctors[$booking->doctor_id] ?? null;
             $rows[] = [
                 'id' => $booking->id,
@@ -182,14 +184,14 @@ final readonly class BookingHome implements HomePart
                     ! $isPaid => isset($checked[$booking->id]) ? 'checked' : 'unpaid',
                     $isOut => 'doctor_out',
                     $booking->status === BookingStatus::InCall->value => 'in_call',
-                    $callUrl !== null => 'open',
+                    $call['callUrl'] !== null => 'open',
                     default => 'coming',
                 },
                 'until' => $isPaid ? null : $checked[$booking->id] ?? $booking->pay_by?->toIso8601ZuluString(),
-                'opensAt' => $isPaid && ! $isOut && $opensAt->greaterThan($this->clock->now()) ? $opensAt->toIso8601ZuluString() : null,
+                'opensAt' => $isPaid && ! $isOut && $mayJoin && $opensAt->greaterThan($this->clock->now()) ? $opensAt->toIso8601ZuluString() : null,
                 'needsForm' => $isPaid && ! $isOut && $told !== null && ! isset($told[$booking->id]) && $this->form->isOpen($booking),
                 'url' => MyBookingPages::listUrl($ask->personId)."/{$booking->id}",
-                'callUrl' => $callUrl,
+                ...$call,
             ];
         }
 
