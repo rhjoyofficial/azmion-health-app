@@ -422,7 +422,7 @@ export type HomeDoctor = {
 
 /** One line of what waits for the person. */
 export type HomeWait = {
-    key: 'dues' | 'referrals' | 'follow_up' | 'notice' | 'profile';
+    key: 'dues' | 'chat_fee' | 'referrals' | 'follow_up' | 'notice' | 'profile';
     count: number | null;
     taka: number | null;
     /** A day, or a moment in UTC. */

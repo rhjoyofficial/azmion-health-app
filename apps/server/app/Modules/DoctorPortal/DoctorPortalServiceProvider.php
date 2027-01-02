@@ -8,12 +8,14 @@ use App\Core\Auth\Contracts\DoctorsDay;
 use App\Core\DataRights\HealthRecord\HealthRecordPart;
 use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Ui\HomePart;
 use App\Modules\DoctorPortal\Actions\Day\ReadMyDay;
 use App\Modules\DoctorPortal\Actions\Notes\SignNotes;
 use App\Modules\DoctorPortal\DataRights\ChatSection;
 use App\Modules\DoctorPortal\DataRights\DoctorRecord;
 use App\Modules\DoctorPortal\DataRights\DoctorUses;
 use App\Modules\DoctorPortal\Events\DoctorChatAnswered;
+use App\Modules\DoctorPortal\Support\ChatHome;
 use App\Modules\DoctorPortal\Support\ChatNotices;
 use App\Modules\DoctorPortal\Support\DoctorChatPurpose;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
@@ -40,6 +42,7 @@ final class DoctorPortalServiceProvider extends ServiceProvider
         $this->app->tag([DoctorUses::class], UsesHealthRecord::TAG);
         $this->app->tag([DoctorRecord::class], HealthRecordPart::TAG);
         $this->app->tag(DoctorChatPurpose::class, CheckoutPurpose::TAG);
+        $this->app->tag(ChatHome::class, HomePart::TAG);
     }
 
     public function boot(): void

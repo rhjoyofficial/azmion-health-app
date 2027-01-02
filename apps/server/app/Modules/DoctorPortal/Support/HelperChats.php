@@ -23,7 +23,7 @@ final readonly class HelperChats
 
     private const array LEVELS = ['normal', 'beyond_normal', 'danger'];
 
-    public function __construct(private AuditLogger $audit, private Clock $clock) {}
+    public function __construct(private AuditLogger $audit, private Clock $clock, private ChatState $state) {}
 
     /** The case of this talk that nobody has answered yet. */
     public function waiting(string $talkId): ?string
@@ -37,6 +37,20 @@ final readonly class HelperChats
     public function newest(string $talkId, bool $isDanger): ?string
     {
         return DoctorChat::query()->where('ai_chat_session_id', $talkId)->whereNotIn('status', $isDanger ? ['expired', 'awaiting_payment'] : ['expired'])->orderByDesc('created_at')->orderByDesc('id')->value('id');
+    }
+
+    /**
+     * Where these cases stand, and what is open for them, as the page of the case says it.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{state: string, fee: array{taka: int, payBy: string|null, payUrl: string}|null}>
+     */
+    public function standing(array $ids): array
+    {
+        $chats = $ids === [] ? [] : DoctorChat::query()->whereKey($ids)->get()->all();
+
+        return array_combine(array_map(static fn (DoctorChat $chat): string => $chat->id, $chats),
+            array_map(fn (DoctorChat $chat): array => ['state' => $this->state->of($chat), 'fee' => ChatState::fee($chat)], $chats));
     }
 
     /**

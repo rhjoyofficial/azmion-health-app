@@ -51,7 +51,7 @@ function Line({ line, doctorsUrl }: { line: HelperLine; doctorsUrl: string }) {
                 <span>
                     {t(line.isMe ? 'helper_page.you' : 'helper_page.ai')}
                 </span>
-                <DateText value={line.sentAt} mode="time" />
+                <DateText value={line.sentAt} mode="moment" />
             </span>
             {heading === null ? null : (
                 <span className="text-body-strong wrap-anywhere text-text-primary">

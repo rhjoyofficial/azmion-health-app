@@ -46,6 +46,12 @@ final class PayAddress
         return "/app/dues/{$dueId}/pay";
     }
 
+    /** One of "my payments", where the login that paid asks for its money back. */
+    public static function payment(string $checkoutId): string
+    {
+        return "/app/payments/{$checkoutId}";
+    }
+
     /** "We are asking the bank": where a payer lands after the page of the bank. */
     public static function wait(string $paymentId): string
     {

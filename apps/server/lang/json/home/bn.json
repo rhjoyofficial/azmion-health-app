@@ -38,6 +38,7 @@
     "home.doctor.book": "ডাক্তারের সময় নিন",
     "home.waits.title": "যা বাকি আছে",
     "home.waits.dues": "বাকি টাকা: {taka}",
+    "home.waits.chat_fee": "আপনার প্রশ্ন এখনও ডাক্তারের কাছে যায়নি। বাকি টাকা: {taka}",
     "home.waits.referrals": "ডাক্তার আপনাকে আরেকজন ডাক্তার দেখাতে বলেছেন",
     "home.waits.follow_up": "{date}-এর মধ্যে আবার আসতে বলেছেন আপনার ডাক্তার",
     "home.waits.notice": "খবর: {title}",

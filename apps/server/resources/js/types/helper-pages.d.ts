@@ -5,6 +5,13 @@ import type { HelpNow } from './booking-pages';
 // - Every address answers JSON and nothing of it may be kept.
 // - Errors are problem+json with `code` = the word of `helper_errors`, and each carries `emergencyNumber`.
 
+/** A fee that is still open for what was sent. Null: nothing is open. The helper and the page of the case get the same one. */
+export type OpenFee = {
+    taka: number;
+    payBy: string | null;
+    payUrl: string;
+} | null;
+
 /** The levels of a talk. It only rises. */
 export type HelperLevel = 'normal' | 'beyond_normal' | 'danger';
 
@@ -25,7 +32,7 @@ export type HelperLine = {
         | 'beyond_normal'
         | 'danger'
         | 'refused';
-    /** Why: the words as they were shown, in the language of the person. */
+    /** Why: the words in the language of the person. Of what was sent: what is true now, not with a doctor yet, or gone. */
     text: string;
     /** Why: which buttons help after a no. */
     refusedFor:
@@ -71,6 +78,8 @@ export type HelperTalk = {
         /** Why: said before it is sent. 0: free, as a danger always is. */
         feeTaka: number;
         chatId: string | null;
+        /** Why: no doctor sees that case before it is paid. */
+        fee: OpenFee;
     };
     /** Why: 999, helplines, hospitals. Only at the level `danger`. */
     help: HelpNow | null;
@@ -98,8 +107,10 @@ export type DoctorAnswer = {
         | 'late'
         | 'answered'
         | 'closed';
-    /** Why: no doctor sees it before it is paid. Null: nothing is open. */
-    fee: { taka: number; payBy: string | null; payUrl: string } | null;
+    /** Why: no doctor sees it before it is paid. */
+    fee: OpenFee;
+    /** Why: late and paid: the way to ask for the money. Null `paymentUrl`: somebody else paid. Null: no money is with us. */
+    paid: { taka: number; paymentUrl: string | null; isAsked: boolean } | null;
     /** Why: at most 50, the oldest first. */
     lines: {
         id: string;
