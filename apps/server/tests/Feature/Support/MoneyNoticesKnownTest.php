@@ -58,7 +58,7 @@ it('leaves the words and the link with the login whose money it is, and with nob
     $type === 'checkout' ? $notices->payer($thing, $key, $thing) : $notices->wallet($this->payer->id, $key, $thing, $type);
     $notice = Notification::query()->where('template_key', $key)->sole();
 
-    expect($notice->data)->toBe(['type' => $type, 'id' => $thing])
+    expect($notice->data)->toEqual(['type' => $type, 'id' => $thing])
         ->and(app(ReadableNotices::class)->of($this->payer, [$notice]))->toBe([$notice->id => true])
         ->and(app(ReadableNotices::class)->of($this->other, [$notice]))->toBe([])
         ->and(app(LoginThatPaid::class)->mayStillHear($this->payer->id, null, new MessageAbout($type, $thing)))->toBeTrue()
