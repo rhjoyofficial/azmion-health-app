@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,6 +104,8 @@ it('speaks of the chats only to whoever may open them', function (): void {
     $shift = QueueFixtures::shift($doctor);
     DoctorChat::factory()->create(['person_id' => $person->id]);
     $leader = Doctor::query()->findOrFail(DB::table('duty_shift_members')->where('duty_shift_id', $shift->id)->where('role', 'supervisor')->value('doctor_id'));
+    // One who only leads the shift: whoever is a doctor too may answer chats.
+    UserRole::query()->where('user_id', $leader->user_id)->where('role_id', Role::query()->where('code', 'DOC')->value('id'))->delete();
     $chats = function (Doctor $who): array {
         app()->forgetScopedInstances();
         OfficeFixtures::signIn(RosterFixtures::login($who), Surface::Console);

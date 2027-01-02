@@ -433,11 +433,14 @@ describe('a paid case that nobody answered in time', function (): void {
         expect(paid21_page($acts, $chat->id)['paid'])->toBe(['taka' => 200, 'paymentUrl' => null, 'isAsked' => false]);
     });
 
-    it('says nothing of money that nobody paid, and nothing before it is late', function (): void {
+    it('says nothing of the money before it is late', function (): void {
         $chat = paid21_send($this->scene);
         paid21_pay($this->scene->user, $chat->id);
-        expect(paid21_page($this->scene->user, $chat->id)['paid'])->toBeNull();
 
+        expect(paid21_page($this->scene->user, $chat->id)['paid'])->toBeNull();
+    });
+
+    it('says nothing of money when nobody paid any', function (): void {
         $free = paid21_send($this->scene, HelperScene::DANGER);
         $this->scene->clock->set($free->sla_due_at->addMinute());
         $page = paid21_page($this->scene->user, $free->id);
