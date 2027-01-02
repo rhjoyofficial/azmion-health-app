@@ -750,6 +750,54 @@ it('shows the rules of this booking and who did what', () => {
     expect(screen.getByText(/The doctor could not come/)).toBeVisible();
 });
 
+it('shows the rules of the line, and none about hours before a start, for "a doctor now"', () => {
+    renderKit(
+        <BookingShow
+            {...show}
+            own={{
+                ...own,
+                rules: {
+                    ...own.rules,
+                    line: {
+                        beforeDoctorBp: 10000,
+                        afterDoctorBp: 5000,
+                        noDoctorBp: 10000,
+                    },
+                },
+            }}
+        />,
+    );
+
+    expect(
+        screen.getByText(
+            'Before a doctor takes you: all of the fee comes back.',
+        ),
+    ).toBeVisible();
+    expect(
+        screen.getByText('After a doctor has taken you: 50% comes back.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/hours before/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/can be changed/)).not.toBeInTheDocument();
+});
+
+it('says to a helper who may not join the call that somebody else has to', () => {
+    renderKit(
+        <BookingShow
+            {...show}
+            own={{
+                ...own,
+                callUrl: null,
+                callClosed: 'You may not join this call.',
+            }}
+        />,
+    );
+
+    expect(screen.getByText('You may not join this call.')).toBeVisible();
+    expect(
+        screen.queryByRole('link', { name: 'Go to the call' }),
+    ).not.toBeInTheDocument();
+});
+
 it('leads whoever stands in the line for a doctor to the waiting page', () => {
     const queue = '/app/people/p1/bookings/b1/queue';
     const open = () =>

@@ -43,10 +43,10 @@ export function groupDigits(digitString: string, grouping: Grouping): string {
     return `${reverse(chunks(reverse(head), 2).join(','))},${digitString.slice(-3)}`;
 }
 
-function wholeDigits(
-    value: number | bigint | string,
-    allowNegative: boolean,
-): { negative: boolean; digits: string } {
+function wholeDigits(value: number | bigint | string): {
+    negative: boolean;
+    digits: string;
+} {
     let text: string;
 
     if (typeof value === 'number') {
@@ -65,9 +65,6 @@ function wholeDigits(
     }
 
     const negative = text.startsWith('-') && !/^-0+$/.test(text);
-    if (negative && !allowNegative) {
-        throw new RangeError('Money is never negative.');
-    }
 
     // A digit string is read as the number it writes: "007" is 7 (verifier round 1, LOW 9).
     return {
@@ -81,34 +78,23 @@ export function formatNumber(
     value: number | bigint | string,
     options: FormatOptions = {},
 ): string {
-    const { negative, digits } = wholeDigits(value, true);
+    const { negative, digits } = wholeDigits(value);
     const text =
         (negative ? '-' : '') + groupDigits(digits, options.grouping ?? 'lakh');
 
     return applyDigits(text, options.digits ?? 'latin');
 }
 
-/** "1,250৳" (MoneyFormat::short): whole, non-negative taka; a digit string or bigint beyond 2^53. */
+/**
+ * "1,250৳" (MoneyFormat::short): whole taka; a digit string or bigint beyond 2^53. Below zero with a minus, "-300৳": the part from the
+ * wallet, a balance after a refund. That an amount may not be below zero is checked where it is made, never where it is shown: a throw
+ * here takes the whole page away.
+ */
 export function formatMoney(
     taka: number | bigint | string,
     options: FormatOptions = {},
 ): string {
-    const { digits } = wholeDigits(taka, false);
-
-    return (
-        applyDigits(
-            groupDigits(digits, options.grouping ?? 'lakh'),
-            options.digits ?? 'latin',
-        ) + TAKA_SIGN
-    );
-}
-
-/** "-1,250৳": a result of the books, which falls below zero when more was given back than came in. A price never does: formatMoney. */
-export function formatResult(
-    taka: number,
-    options: FormatOptions = {},
-): string {
-    return (taka < 0 ? '-' : '') + formatMoney(Math.abs(taka), options);
+    return formatNumber(taka, options) + TAKA_SIGN;
 }
 
 /**

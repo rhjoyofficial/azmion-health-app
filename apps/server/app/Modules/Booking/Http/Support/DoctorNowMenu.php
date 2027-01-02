@@ -45,9 +45,9 @@ final class DoctorNowMenu implements ProvidesInertiaProperties
         return rescue(static fn (): bool => app(DoctorNow::class)->isOffered(), false) ? [self::PROP => true] : [];
     }
 
-    /** The pages with the frame of a signed-in page, less those of staff and doctors. */
+    /** The pages with the frame of a signed-in page, less those of staff and doctors: `patient/...`, and `shared/<part>/patient...`. */
     private static function hasMenu(string $component): bool
     {
-        return in_array($component, RecoveryCodeNotice::PAGES, true) && (str_starts_with($component, 'patient/') || $component === 'shared/notices/patient');
+        return in_array($component, RecoveryCodeNotice::PAGES, true) && preg_match('#\Apatient/|\Ashared/[^/]+/patient#', $component) === 1;
     }
 }

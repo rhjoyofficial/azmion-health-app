@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
@@ -42,6 +43,13 @@ final class OfficeFixtures
         app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $booker);
 
         return $booking->refresh();
+    }
+
+    /** The yes to the consult, past the page that asks for it: without one the doctor reads nothing (ConsentHolds). */
+    public static function agreed(Booking $booking): void
+    {
+        $yes = ConsentRecord::factory()->create(['person_id' => $booking->person_id, 'given_by_user_id' => $booking->booked_by_user_id, 'context' => 'consult']);
+        DB::table('consults')->where('booking_id', $booking->id)->update(['consent_record_id' => $yes->id]);
     }
 
     /** The same past the Actions: any state at any time, for what the clock or another package would bring. @param  array<string, mixed>  $values */

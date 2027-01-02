@@ -82,6 +82,7 @@
     "assist.yes_text": "Read this text aloud to the patient. Then send the code. Reading the code out to you is the patient's yes.",
     "assist.yes_send": "Send the code for the yes",
     "assist.yes_check": "Check the code",
+    "assist.pay_without_yes": "The patient has not agreed yet. You can do it now with a code, or the doctor asks at the start of the call.",
     "assist.yes_given": "The patient has said yes",
     "assist.yes_not_now": "No yes is needed here now. If one is missing, the doctor asks the patient at the start of the call.",
     "assist.read_in.bn": "Show the text in Bangla",

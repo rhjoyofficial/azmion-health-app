@@ -10,9 +10,14 @@ use App\Modules\Booking\Contracts\CallDoor;
 /** Without the Calls module there is no call to lead to. */
 final class NoCall implements CallDoor
 {
-    public function forPatient(string $bookingId, string $personId): ?string
+    public function forPatient(User $viewer, string $bookingId, string $personId): ?string
     {
         return null;
+    }
+
+    public function isOpen(string $bookingId): bool
+    {
+        return false;
     }
 
     public function forDoctor(string $bookingId): ?string

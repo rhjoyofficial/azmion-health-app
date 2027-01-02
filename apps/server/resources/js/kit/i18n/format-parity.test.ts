@@ -78,7 +78,14 @@ describe('money stays whole taka', () => {
     it('refuses fractions and unsafe integers instead of rounding', () => {
         expect(() => formatMoney(12.5)).toThrow();
         expect(() => formatMoney(Number.MAX_SAFE_INTEGER + 2)).toThrow();
-        expect(() => formatMoney(-1)).toThrow();
+    });
+
+    // A sum that may not be below zero is stopped where it is made: by the database, the actions and the fields. What only shows
+    // it never takes the page down with it: a part paid from the wallet stands in the lines of a payment as -300.
+    it('shows a sum below zero with its minus', () => {
+        expect(formatMoney(-300)).toBe('-300৳');
+        expect(formatMoney(-1234567, { digits: 'bangla' })).toBe('-১২,৩৪,৫৬৭৳');
+        expect(formatMoney('-0')).toBe('0৳');
     });
 
     it('accepts a digit string or a bigint for amounts beyond 2^53', () => {

@@ -93,6 +93,8 @@ final readonly class PatientPage
 
         return [
             'barName' => self::barName($basis, $name),
+            // The person reads it in the own login: nobody has to ask them to open it there.
+            'isOwn' => $basis === PersonBasis::Own,
             'listUrl' => self::listUrl($personId),
             'person' => ['name' => $name, 'hasLogin' => $this->names->loginsOf([$personId]) !== []],
             'words' => $words,

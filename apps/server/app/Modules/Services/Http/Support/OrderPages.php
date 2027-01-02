@@ -10,11 +10,13 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\PayAddress;
+use App\Modules\Payments\Support\RefundTracks;
 use App\Modules\Services\Actions\CancelOrder;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use App\Modules\Services\Models\ServiceOrderItem;
 use App\Modules\Services\Support\AnswerTime;
+use App\Modules\Services\Support\MoneyOfOrders;
 use App\Modules\Services\Support\OrderPurpose;
 use App\Modules\Vault\Support\LabReports;
 use Carbon\CarbonImmutable;
@@ -22,7 +24,8 @@ use Carbon\CarbonImmutable;
 /** The props of `patient/orders/index` and `patient/orders/show` (types/service-pages.d.ts), and the answers of the app. The Actions have asked for the access before. */
 final class OrderPages
 {
-    public function __construct(private readonly PersonNames $names, private readonly CancelOrder $cancel, private readonly MoneyBeingChecked $checked, private readonly LabReports $reports, private readonly AnswerTime $answer) {}
+    public function __construct(private readonly PersonNames $names, private readonly CancelOrder $cancel, private readonly MoneyBeingChecked $checked, private readonly LabReports $reports, private readonly AnswerTime $answer,
+        private readonly MoneyOfOrders $money, private readonly RefundTracks $tracks) {}
 
     /**
      * @param  Paginated<ServiceOrder>  $page
@@ -30,9 +33,11 @@ final class OrderPages
      */
     public function list(PersonBasis $basis, string $personId, Paginated $page): array
     {
+        $money = $this->money->of($page->data);
+
         return [
             'barName' => $this->nameInBar($basis, $personId),
-            'orders' => $page->through(fn (ServiceOrder $order): array => ['order' => $this->facts($order), 'url' => PayAddress::orderPage($personId, $order->id)])->toArray(),
+            'orders' => $page->through(fn (ServiceOrder $order): array => ['order' => $this->row($order, $money[$order->id]), 'url' => PayAddress::orderPage($personId, $order->id)])->toArray(),
             'orderUrl' => "/app/people/{$personId}/services",
         ];
     }
@@ -45,6 +50,7 @@ final class OrderPages
         return [
             'barName' => $this->nameInBar($basis, $order->person_id),
             'order' => $this->facts($order),
+            'refunds' => $this->tracks->ofPayer($viewer, $order->checkout_id),
             ...$this->more($order),
             'reports' => $this->reports->readable($viewer, $order->person_id, $order->id),
             'payPageUrl' => $this->isWaitingForMoney($order) ? PayAddress::order($order->person_id, $order->id) : null,
@@ -55,6 +61,12 @@ final class OrderPages
 
     /** @return array<string, mixed> OrderFacts */
     public function facts(ServiceOrder $order): array
+    {
+        return $this->row($order, $this->money->of([$order])[$order->id]);
+    }
+
+    /** @return array<string, mixed> OrderFacts */
+    private function row(ServiceOrder $order, ?string $moneyBack): array
     {
         return [
             'id' => $order->id,
@@ -69,8 +81,7 @@ final class OrderPages
             'visitTo' => self::at($order->wanted_to),
             'payBy' => $this->isWaitingForMoney($order) ? self::at($order->pay_by) : null,
             'answerBy' => self::at($this->answer->endsAt($order)),
-            // Decided, and on its way until it is settled.
-            'moneyBack' => $order->refund_bp === null || $order->refund_bp === 0 ? null : ($order->refund_settled_at === null ? 'on_its_way' : 'sent'),
+            'moneyBack' => $moneyBack,
         ];
     }
 

@@ -35,6 +35,25 @@ it('leads the patient and the doctor from the booking to its call', function ():
         ->and(($this->doctorSees)())->toBe("/console/consults/{$this->scene->consultId}/work");
 });
 
+it('shows a caregiver the way in only with the right to join calls, and says otherwise who can', function (): void {
+    $sees = function (array $scopes): array {
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn(BookingFixtures::caregiver($this->scene->person, $scopes), Surface::PatientWeb);
+        $own = OfficeFixtures::props("/app/people/{$this->scene->person->id}/bookings/{$this->scene->bookingId}")['own'];
+
+        return [$own['callUrl'], $own['callClosed']];
+    };
+    $call = "/app/people/{$this->scene->person->id}/consults/{$this->scene->consultId}/call";
+
+    expect($sees(['bookings', 'consults']))->toBe([$call, null])
+        ->and($sees(['bookings']))->toBe([null, __('booking_errors.call_not_yours')]);
+    // No address without an open page, and no open page without an address.
+    $this->get($call)->assertNotFound();
+
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'cancelled']);
+    expect($sees(['bookings']))->toBe([null, null]);
+});
+
 it('shows no way in when the consult was cancelled', function (): void {
     DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'cancelled']);
 
@@ -45,7 +64,7 @@ it('gives no address for a time that is held and not paid', function (): void {
     [$patient, $person] = BookingFixtures::signedUp();
     $held = BookingFixtures::held($patient, $person->id, BookingFixtures::slot($this->scene->doctor->id, '2027-01-15 15:00'));
 
-    expect(app(CallDoor::class)->forPatient($held->id, $person->id))->toBeNull()->and(app(CallDoor::class)->forDoctor($held->id))->toBeNull();
+    expect(app(CallDoor::class)->forPatient($patient, $held->id, $person->id))->toBeNull()->and(app(CallDoor::class)->forDoctor($held->id))->toBeNull();
 });
 
 it('shows no way in while calls are switched off', function (): void {
