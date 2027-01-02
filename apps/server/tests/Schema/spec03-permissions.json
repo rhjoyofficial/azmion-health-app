@@ -1881,7 +1881,7 @@
         },
         "M08": {
             "title": "Payments",
-            "notes": "OPS R* = opens a refund request for a patient (support case). R* refunds and adjustments = above `money.two_person_threshold_taka` (default BDT 2,000) a second FIN or ADM user must approve. FIN A* = never the same user who created the batch. One payout mechanism (lead RT-10): a doctor asks to withdraw when the AVAILABLE balance is at least `payouts.min_withdrawal_taka`; FIN approves (balance re-checked under a lock); a finance batch (`payout_runs` + `payout_items`, 05 `/admin/payout-batches`) holds approved requests only; there is no payout-run job that pays \"all balances\"; a negative doctor balance (refund clawback, RT-01/02) is netted from later earnings and never paid.",
+            "notes": "OPS R* = opens a refund request for a patient (support case). APR A* = without people (RL-12): sums, numbers, days, states and the kind of a line; never the name, the phone or the wallet of whoever paid. R* refunds and adjustments = above `money.two_person_threshold_taka` (default BDT 2,000) a second FIN or ADM user must approve. FIN A* = never the same user who created the batch. One payout mechanism (lead RT-10): a doctor asks to withdraw when the AVAILABLE balance is at least `payouts.min_withdrawal_taka`; FIN approves (balance re-checked under a lock); a finance batch (`payout_runs` + `payout_items`, 05 `/admin/payout-batches`) holds approved requests only; there is no payout-run job that pays \"all balances\"; a negative doctor balance (refund clawback, RT-01/02) is netted from later earnings and never paid.",
             "rows": [
                 {
                     "action": "Pay (sandbox)",
@@ -2160,7 +2160,7 @@
                         "CE": "N",
                         "ML": "N",
                         "ADM": "A",
-                        "APR": "A"
+                        "APR": "A*"
                     }
                 },
                 {
@@ -2200,7 +2200,7 @@
                         "CE": "N",
                         "ML": "N",
                         "ADM": "A",
-                        "APR": "A"
+                        "APR": "A*"
                     }
                 },
                 {

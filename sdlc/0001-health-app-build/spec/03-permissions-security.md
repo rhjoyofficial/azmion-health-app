@@ -184,11 +184,11 @@ Notes: PU S* = a lab uploads the report for its own order. FAD O* = dependants o
 | Adjust a wallet or token balance by hand | N | N | - | N | N | N | N | N | N | N | R* | N | N | N | N |
 | Accept or decline a pass to a dearer doctor; pay the difference or keep it as a due (CR-08) | O | O | - | S | N | N | N | N | N | N | N | N | N | N | N |
 | See and pay own open dues | O | O | - | S | N | N | N | N | N | N | N | N | N | N | N |
-| See the dues list | N | N | - | N | N | N | N | N | N | S | A | N | N | A | A |
+| See the dues list | N | N | - | N | N | N | N | N | N | S | A | N | N | A |A* |
 | Waive a patient due (reason required) | N | N | - | N | N | N | N | N | N | N | R* | N | N | R* | N |
-| See the ledger and money reports | N | N | - | N | N | N | N | N | N | N | A | N | N | A | A |
+| See the ledger and money reports | N | N | - | N | N | N | N | N | N | N | A | N | N | A |A* |
 | Change money settings (fees, model, refund rules) | N | N | - | N | N | N | N | N | N | N | N | N | N | A | N |
-Notes: OPS R* = opens a refund request for a patient (support case). R* refunds and adjustments = above `money.two_person_threshold_taka` (default BDT 2,000) a second FIN or ADM user must approve. FIN A* = never the same user who created the batch. One payout mechanism (lead RT-10): a doctor asks to withdraw when the AVAILABLE balance is at least `payouts.min_withdrawal_taka`; FIN approves (balance re-checked under a lock); a finance batch (`payout_runs` + `payout_items`, 05 `/admin/payout-batches`) holds approved requests only; there is no payout-run job that pays "all balances"; a negative doctor balance (refund clawback, RT-01/02) is netted from later earnings and never paid.
+Notes: OPS R* = opens a refund request for a patient (support case). APR A* = without people (RL-12): sums, numbers, days, states and the kind of a line; never the name, the phone or the wallet of whoever paid. R* refunds and adjustments = above `money.two_person_threshold_taka` (default BDT 2,000) a second FIN or ADM user must approve. FIN A* = never the same user who created the batch. One payout mechanism (lead RT-10): a doctor asks to withdraw when the AVAILABLE balance is at least `payouts.min_withdrawal_taka`; FIN approves (balance re-checked under a lock); a finance batch (`payout_runs` + `payout_items`, 05 `/admin/payout-batches`) holds approved requests only; there is no payout-run job that pays "all balances"; a negative doctor balance (refund clawback, RT-01/02) is netted from later earnings and never paid.
 
 ### M09 Notifications, trust and support
 | Action | PAT | FAD | DEP | CG | DOC | DUT | SUP | HW | PU | OPS | FIN | CE | ML | ADM | APR |
