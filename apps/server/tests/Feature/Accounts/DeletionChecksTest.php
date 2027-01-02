@@ -98,9 +98,10 @@ it('refuses a request that is no deletion, and outside a transaction', function 
     [$user, $person] = PeopleFixtures::patient();
     $export = DeletionFixtures::asked($person, $user, ['type' => 'export']);
 
-    expect(fn () => app(DeletionChecks::class)->atAccept($export, test()->admin))->toThrow(LogicException::class);
-    $source = (string) file_get_contents((string) (new ReflectionClass(DeletionChecks::class))->getFileName());
-    expect($source)->toContain('DB::transactionLevel() === 0');
+    $deletion = (clone $export)->forceFill(['type' => 'deletion']);
+
+    expect(fn () => DB::transaction(fn () => app(DeletionChecks::class)->atAccept($export, test()->admin)))->toThrow(LogicException::class, 'only a deletion request')
+        ->and(fn () => app(DeletionChecks::class)->atAccept($deletion, test()->admin))->toThrow(LogicException::class, 'asked under the locks of the transaction');
 });
 
 it('stops on a legal hold on the person or on a consult', function (string $moment): void {
